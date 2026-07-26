@@ -38,6 +38,24 @@ export interface SavedResource {
   category: string;
 }
 
+export type HelpContactCategory =
+  | "Medical Support"
+  | "Technology Help"
+  | "Family & Friends"
+  | "Community Support"
+  | "Emergency";
+
+export interface HelpContact {
+  id: string;
+  name: string;
+  role: string;
+  phone: string;
+  organization: string;
+  category: HelpContactCategory;
+  notes: string;
+  isDefault?: boolean;
+}
+
 export interface ImpactMetrics {
   seniorsHelped: number;
   workshopsCompleted: number;

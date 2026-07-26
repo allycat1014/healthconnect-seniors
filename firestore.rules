@@ -11,7 +11,8 @@ service cloud.firestore {
       allow read, update: if owns(uid);
       allow create: if owns(uid);
       match /{collectionName}/{documentId} {
-        allow read, write: if owns(uid);
+        allow read, write: if owns(uid) ||
+          (collectionName == "help-contacts" && isVolunteer());
       }
     }
     match /workshops/{workshopId} {

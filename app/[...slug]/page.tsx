@@ -1,5 +1,6 @@
 import { HealthConnectApp } from "../components/HealthConnectApp";
+import { AuthProvider } from "../providers/AuthProvider";
 
 export default function Page() {
-  return <HealthConnectApp />;
+  return <AuthProvider><HealthConnectApp /></AuthProvider>;
 }

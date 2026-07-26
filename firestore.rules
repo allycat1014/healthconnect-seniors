@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owns(uid) { return signedIn() && request.auth.uid == uid; }
+    function isVolunteer() {
+      return signedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "volunteer";
+    }
+    match /users/{uid} {
+      allow read, update: if owns(uid);
+      allow create: if owns(uid);
+      match /{collectionName}/{documentId} {
+        allow read, write: if owns(uid);
+      }
+    }
+    match /workshops/{workshopId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isVolunteer();
+    }
+    match /surveys/{surveyId} {
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if isVolunteer() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if false;
+    }
+  }
+}

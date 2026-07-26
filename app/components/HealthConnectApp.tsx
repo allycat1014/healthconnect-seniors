@@ -5,13 +5,17 @@ import { usePathname } from "next/navigation";
 import {
   Activity, AlarmClock, ArrowRight, Bell, BookOpen, CalendarDays, Check,
   CheckCircle2, ChevronDown, Clock3, Droplets, Dumbbell, Heart,
-  HeartHandshake, HelpCircle, Laptop, MapPin, Menu, MessageCircle,
-  Moon, Pencil, Phone, Pill, PlayCircle, Plus, Salad, ShieldCheck, Sparkles, Sun, Trash2,
-  Users, UserRound, X
+  HeartHandshake, HelpCircle, Laptop, LogIn, LogOut, MapPin, Menu, MessageCircle,
+  Minus, Moon, Pencil, Phone, Pill, PlayCircle, Plus, Salad, Save, ShieldCheck, Sparkles, Star, Sun, Trash2,
+  Users, UserRound, X, Gauge, ClipboardList, Bookmark
 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import { useLocalStorage } from "../hooks/useLocalStorage";
+import { useCloudCollection } from "../hooks/useCloudCollection";
+import { useAuth } from "../providers/AuthProvider";
+import { sampleImpact, sampleSurveys, sampleWorkshops } from "../lib/sample-data";
+import type { SavedResource, Workshop, WorkshopSurvey } from "../types/platform";
 
 type WellnessState = { date: string; tasks: string[]; mood: string; notes: string };
 type Reminder = { id: string; name: string; time: string; days: string[]; notes: string };
@@ -79,6 +83,7 @@ function Modal({ title, open, onClose, children }: { title: string; open: boolea
 
 function Navbar({ dark, setDark }: { dark: boolean; setDark: (v: boolean) => void }) {
   const pathname = usePathname();
+  const {user,logout}=useAuth();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
   return <><a className="skip-link" href="#main">Skip to main content</a><header className="topbar">
@@ -91,10 +96,19 @@ function Navbar({ dark, setDark }: { dark: boolean; setDark: (v: boolean) => voi
       </nav>
       <div className="nav-actions">
         <button className="icon-button" onClick={() => setDark(!dark)} aria-label={dark ? "Use light mode" : "Use dark mode"}>{dark ? <Sun /> : <Moon />}</button>
+        {user?<Link href={user.role==="volunteer"?"/admin":"/dashboard"} className="account-button" aria-label="Open your dashboard"><UserRound/><span>{user.name.split(" ")[0]}</span></Link>:<Link href="/login" className="account-button"><LogIn/><span>Sign in</span></Link>}
+        {user&&<button className="icon-button signout-button" onClick={()=>logout()} aria-label="Sign out"><LogOut/></button>}
         <button className="icon-button mobile-menu" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Open navigation menu">{open ? <X /> : <Menu />}</button>
       </div>
     </div>
   </header></>;
+}
+
+function AccessibilityBar(){
+  const [large,setLarge]=useLocalStorage("hc-large-text",false);
+  const [simple,setSimple]=useLocalStorage("hc-simple-nav",false);
+  useEffect(()=>{document.documentElement.classList.toggle("large-text",large);document.documentElement.classList.toggle("simple-nav",simple)},[large,simple]);
+  return <div className="accessibility-bar"><div className="container"><span><ShieldCheck/> Technology education only — no medical advice</span><div><button onClick={()=>setLarge(!large)} aria-pressed={large}>{large?<Minus/>:<Plus/>} Text size</button><button onClick={()=>setSimple(!simple)} aria-pressed={simple}><Menu/> {simple?"Full navigation":"Simple navigation"}</button></div></div></div>;
 }
 
 function Footer() {
@@ -114,7 +128,7 @@ function StatCard({ value, label, icon }: { value: string; label: string; icon: 
 }
 
 function WorkshopCard({ date, title, location, spots }: { date: string; title: string; location: string; spots: string }) {
-  return <article className="workshop-card"><div className="date-tile"><b>{date.split(" ")[0]}</b><span>{date.split(" ")[1]}</span></div><div><span className="chip">Free workshop</span><h3>{title}</h3><p><MapPin /> {location}</p><p><Users /> {spots}</p></div><Link href="/contact" className="circle-link" aria-label={`Learn about ${title}`}><ArrowRight /></Link></article>;
+  return <article className="workshop-card"><div className="date-tile"><b>{date.split(" ")[0]}</b><span>{date.split(" ")[1]}</span></div><div><span className="chip">Free workshop</span><h3>{title}</h3><p><MapPin /> {location}</p><p><Users /> {spots}</p></div><Link href="/workshops" className="circle-link" aria-label={`Learn about ${title}`}><ArrowRight /></Link></article>;
 }
 
 function HomePage() {
@@ -123,7 +137,7 @@ function HomePage() {
       <div className="hero-copy"><span className="eyebrow"><Sparkles /> Technology made friendlier</span>
         <h1>Making Health Technology <span>Simple for Seniors</span></h1>
         <p>Friendly, step-by-step tools that help older adults use health technology with confidence—at their own pace.</p>
-        <div className="hero-actions"><Link className="button button-primary" href="/wellness-tracker">Get Started <ArrowRight /></Link><Link className="button button-secondary" href="/contact"><CalendarDays /> Find a Workshop</Link></div>
+        <div className="hero-actions"><Link className="button button-primary" href="/login">Get Started <ArrowRight /></Link><Link className="button button-secondary" href="/workshops"><CalendarDays /> Find a Workshop</Link></div>
         <p className="reassurance"><ShieldCheck /> Free to use · No account needed · Your information stays on this device</p>
       </div>
       <div className="hero-visual" aria-label="A friendly overview of HealthConnect Seniors tools">
@@ -262,9 +276,103 @@ function ContactPage() {
     </div></section></>;
 }
 
+function LoginPage(){
+  const {user,login,firebaseReady}=useAuth();
+  const [email,setEmail]=useState("senior@healthconnect.demo");
+  const [password,setPassword]=useState("Senior123!");
+  const [busy,setBusy]=useState(false);const [error,setError]=useState("");
+  if(user)return <><PageHeader eyebrow="Welcome back" title={`Hello, ${user.name.split(" ")[0]}`} text="Your account is ready. Open your personalized workspace below." icon={<UserRound/>}/><section className="section compact"><div className="container narrow center-card"><CheckCircle2/><h2>You are signed in</h2><p>Role: {user.role==="senior"?"Senior User":"Volunteer / Admin"}</p><Link className="button button-primary" href={user.role==="senior"?"/dashboard":"/admin"}>Open dashboard <ArrowRight/></Link></div></section></>;
+  const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError("");try{await login(email,password)}catch(err){setError(err instanceof Error?err.message:"We could not sign you in.")}finally{setBusy(false)}};
+  const choose=(role:"senior"|"volunteer")=>{if(role==="senior"){setEmail("senior@healthconnect.demo");setPassword("Senior123!")}else{setEmail("volunteer@healthconnect.demo");setPassword("Volunteer123!")}};
+  return <><PageHeader eyebrow="Your personal workspace" title="Sign in to HealthConnect" text="Use a demo account for presentations, or connect Firebase for real community accounts." icon={<LogIn/>}/>
+    <section className="section compact"><div className="container login-layout"><div className="login-card"><span className="eyebrow">Secure sign in</span><h2>Welcome back</h2><p className="muted">We store learning and scheduling information only—not medical records or sensitive health details.</p><form className="form-stack" onSubmit={submit}><label>Email address<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input required type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<div className="form-error" role="alert">{error}</div>}<Button type="submit" disabled={busy} className="full">{busy?"Signing in…":<>Sign in <ArrowRight/></>}</Button></form><p className="service-status"><span className={firebaseReady?"online":"demo"}/>{firebaseReady?"Firebase connected":"Demo mode — Firebase ready to configure"}</p></div>
+      <aside className="demo-accounts"><span className="eyebrow">Presentation accounts</span><h2>Try both experiences</h2><button onClick={()=>choose("senior")}><span className="feature-icon teal"><UserRound/></span><span><b>Senior User</b><small>Wellness, reminders, progress, saved guides</small><code>senior@healthconnect.demo</code></span><ArrowRight/></button><button onClick={()=>choose("volunteer")}><span className="feature-icon blue"><HeartHandshake/></span><span><b>Volunteer / Admin</b><small>Workshops, attendance, surveys, impact</small><code>volunteer@healthconnect.demo</code></span><ArrowRight/></button><div className="privacy-mini"><ShieldCheck/><p><b>Privacy first</b><br/>Demo information stays in this browser. Real accounts use Firebase security rules and per-user records.</p></div></aside>
+    </div></section></>;
+}
+
+type WellnessRecord={id:string;date:string;tasks:string[];mood:string;notes:string;percent:number};
+
+function SeniorDashboard(){
+  const {user,loading:authLoading}=useAuth();
+  const today=new Date().toISOString().slice(0,10);
+  const wellness=useCloudCollection<WellnessRecord>("wellness",[
+    {id:"2026-07-20",date:"2026-07-20",tasks:["water","walk","sleep","meal"],mood:"Okay",notes:"",percent:67},
+    {id:"2026-07-21",date:"2026-07-21",tasks:["medication","water","walk","sleep","meal"],mood:"Great",notes:"",percent:83},
+    {id:"2026-07-22",date:"2026-07-22",tasks:["medication","water","walk","exercise","sleep","meal"],mood:"Great",notes:"",percent:100},
+    {id:"2026-07-23",date:"2026-07-23",tasks:["water","exercise","sleep","meal"],mood:"Okay",notes:"",percent:67},
+    {id:"2026-07-24",date:"2026-07-24",tasks:["medication","water","walk","meal"],mood:"Okay",notes:"",percent:67},
+    {id:"2026-07-25",date:"2026-07-25",tasks:["medication","water","walk","sleep","meal"],mood:"Great",notes:"",percent:83}
+  ]);
+  const reminders=useCloudCollection<Reminder>("reminders",[{id:"r1",name:"Morning medication",time:"09:00",days:["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],notes:"Follow the schedule from my healthcare professional."}]);
+  const appointments=useCloudCollection<Appointment>("appointments",[{id:"a1",doctor:"Dr. Maya Chen",location:"Cedar Family Clinic",date:"2026-08-14",time:"10:30",reason:"Annual wellness visit",reminder:true}]);
+  const saved=useCloudCollection<SavedResource>("saved-resources",[{id:"guide-telehealth",title:"Joining a video appointment",category:"Telehealth"}]);
+  const [tasks,setTasks]=useState<string[]>(wellness.items.find(x=>x.date===today)?.tasks||[]);
+  const [mood,setMood]=useState("Okay"); const [message,setMessage]=useState("");
+  const [reminderOpen,setReminderOpen]=useState(false);const [appointmentOpen,setAppointmentOpen]=useState(false);
+  useEffect(()=>{const entry=wellness.items.find(x=>x.date===today);if(entry){setTasks(entry.tasks);setMood(entry.mood)}},[today,wellness.items]);
+  if(authLoading)return <LoadingState label="Opening your dashboard…"/>;
+  if(!user)return <SignInRequired/>;
+  if(user.role!=="senior")return <RoleNotice role="volunteer"/>;
+  const completion=Math.round(tasks.length/wellnessItems.length*100);
+  const saveToday=async()=>{const record={id:today,date:today,tasks,mood,notes:"",percent:completion};await wellness.save([...wellness.items.filter(x=>x.id!==today),record]);setMessage("Today’s check-in was saved safely.");setTimeout(()=>setMessage(""),4000)};
+  const chart=[...wellness.items,{id:today,date:today,tasks,mood,notes:"",percent:completion}].slice(-7).map((x,i)=>({day:i===6?"Today":new Date(`${x.date}T12:00`).toLocaleDateString("en-US",{weekday:"short"}),progress:x.percent}));
+  return <><PageHeader eyebrow="Senior dashboard" title={`Good day, ${user.name.split(" ")[0]}`} text="Your simple home for daily routines, reminders, appointments, and learning." icon={<Gauge/>}/>
+    <section className="section compact"><div className="container dashboard-shell">{message&&<div className="success-banner" role="status"><CheckCircle2/>{message}</div>}<div className="privacy-banner"><ShieldCheck/><div><b>Your privacy matters</b><p>HealthConnect stores general learning and scheduling information. Do not enter diagnoses, test results, insurance numbers, or other sensitive medical details.</p></div></div>
+      <div className="dashboard-summary"><StatCard value={`${completion}%`} label="Today complete" icon={<Activity/>}/><StatCard value="6 days" label="Current streak" icon={<Sparkles/>}/><StatCard value={String(reminders.items.length)} label="Reminders" icon={<Bell/>}/><StatCard value={String(saved.items.length)} label="Saved guides" icon={<Bookmark/>}/></div>
+      <div className="dashboard-grid"><section className="dashboard-card span-2"><div className="card-title"><div><span className="eyebrow">Today</span><h2>Daily wellness check-in</h2></div><strong>{completion}%</strong></div><p className="muted">This is a personal routine checklist, not a health assessment.</p><div className="dashboard-checks">{wellnessItems.map(item=>{const Icon=item.icon;const checked=tasks.includes(item.id);return <button key={item.id} className={checked?"done":""} onClick={()=>setTasks(x=>x.includes(item.id)?x.filter(v=>v!==item.id):[...x,item.id])} aria-pressed={checked}><Icon/><span>{item.label}</span>{checked&&<Check/>}</button>})}</div><div className="dashboard-save"><div className="quick-mood"><span>How do you feel?</span>{[["Great","😊"],["Okay","🙂"],["Tired","😴"]].map(([label,emoji])=><button key={label} className={mood===label?"active":""} onClick={()=>setMood(label)} aria-pressed={mood===label}>{emoji} {label}</button>)}</div><Button onClick={saveToday}><Save/> Save today</Button></div></section>
+        <section className="dashboard-card"><div className="card-title"><div><span className="eyebrow">Last 7 days</span><h2>Weekly progress</h2></div></div><ResponsiveContainer width="100%" height={250}><AreaChart data={chart}><defs><linearGradient id="weekly" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#167f82" stopOpacity={.35}/><stop offset="95%" stopColor="#167f82" stopOpacity={0}/></linearGradient></defs><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="day" tickLine={false} axisLine={false}/><YAxis domain={[0,100]} tickFormatter={v=>`${v}%`}/><Tooltip formatter={v=>`${v}%`}/><Area type="monotone" dataKey="progress" stroke="#167f82" strokeWidth={3} fill="url(#weekly)"/></AreaChart></ResponsiveContainer><p className="chart-summary"><Sparkles/> Your average is {Math.round(chart.reduce((a,b)=>a+b.progress,0)/chart.length)}% this week.</p></section>
+        <section className="dashboard-card"><div className="card-title"><div><span className="eyebrow">General reminders</span><h2>Medication schedule</h2></div><button className="small-action" onClick={()=>setReminderOpen(true)}><Plus/> Add</button></div><div className="compact-list">{reminders.items.map(r=><div key={r.id}><span className="mini-icon blue"><Pill/></span><div><b>{r.name}</b><small>{new Date(`2000-01-01T${r.time}`).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})} · {r.days.length===7?"Every day":r.days.join(", ")}</small></div><button onClick={()=>reminders.save(reminders.items.filter(x=>x.id!==r.id))} aria-label={`Delete ${r.name}`}><Trash2/></button></div>)}</div><p className="medical-note"><ShieldCheck/> Follow only the schedule given by your healthcare professional.</p></section>
+        <section className="dashboard-card"><div className="card-title"><div><span className="eyebrow">Coming up</span><h2>Appointments</h2></div><button className="small-action" onClick={()=>setAppointmentOpen(true)}><Plus/> Add</button></div><div className="compact-list">{appointments.items.map(a=><div key={a.id}><span className="mini-icon teal"><CalendarDays/></span><div><b>{a.doctor}</b><small>{new Date(`${a.date}T12:00`).toLocaleDateString("en-US",{month:"short",day:"numeric"})} · {a.time}</small><small>{a.location}</small></div><button onClick={()=>appointments.save(appointments.items.filter(x=>x.id!==a.id))} aria-label={`Delete ${a.doctor}`}><Trash2/></button></div>)}</div></section>
+        <section className="dashboard-card"><div className="card-title"><div><span className="eyebrow">Learn</span><h2>Saved guides</h2></div><Link className="small-action" href="/learn">Browse</Link></div><div className="compact-list">{saved.items.map(r=><div key={r.id}><span className="mini-icon violet"><BookOpen/></span><div><b>{r.title}</b><small>{r.category}</small></div><button onClick={()=>saved.save(saved.items.filter(x=>x.id!==r.id))} aria-label={`Remove ${r.title}`}><X/></button></div>)}</div>{saved.items.length===0&&<EmptyState text="No guides saved yet."/>}</section>
+      </div>
+    </div></section>
+    <Modal title="Add a medication reminder" open={reminderOpen} onClose={()=>setReminderOpen(false)}><div className="disclaimer mini"><ShieldCheck/><p>This is a general reminder only. HealthConnect does not recommend medicines, doses, or schedules.</p></div><ReminderForm onCancel={()=>setReminderOpen(false)} onSave={r=>{reminders.save([...reminders.items,r]);setReminderOpen(false);setMessage("Medication reminder saved.")}}/></Modal>
+    <Modal title="Add an appointment" open={appointmentOpen} onClose={()=>setAppointmentOpen(false)}><AppointmentForm onCancel={()=>setAppointmentOpen(false)} onSave={a=>{appointments.save([...appointments.items,a]);setAppointmentOpen(false);setMessage("Appointment saved.")}}/></Modal>
+  </>;
+}
+
+function WorkshopsPage(){
+  const {user}=useAuth();const workshops=useCloudCollection<Workshop>("workshops",sampleWorkshops,"shared");const surveys=useCloudCollection<WorkshopSurvey>("surveys",sampleSurveys,"shared");
+  const [feedbackFor,setFeedbackFor]=useState<Workshop|null>(null);const [message,setMessage]=useState("");
+  const register=async(ws:Workshop)=>{if(!user){setMessage("Please sign in before registering.");return}const registered=ws.registeredUserIds.includes(user.uid);const next={...ws,registeredUserIds:registered?ws.registeredUserIds.filter(x=>x!==user.uid):[...ws.registeredUserIds,user.uid]};await workshops.save(workshops.items.map(x=>x.id===ws.id?next:x));setMessage(registered?"Registration canceled.":"You are registered. We look forward to seeing you!")};
+  return <><PageHeader eyebrow="Community learning" title="Workshops and registration" text="Practice useful technology skills with patient volunteers at libraries and community centers." icon={<Users/>}/><section className="section compact"><div className="container">{message&&<div className="success-banner" role="status"><CheckCircle2/>{message}</div>}<div className="workshop-manage-grid">{workshops.loading?<LoadingState label="Loading workshops…"/>:workshops.items.map(ws=>{const registered=!!user&&ws.registeredUserIds.includes(user.uid);const seats=ws.capacity-ws.registeredUserIds.length;return <article className="managed-workshop" key={ws.id}><div className="managed-date"><b>{new Date(`${ws.date}T12:00`).toLocaleDateString("en-US",{month:"short"})}</b><strong>{new Date(`${ws.date}T12:00`).getDate()}</strong></div><div className="managed-body"><div><span className="chip">{ws.topic}</span><span className="spots">{seats} seats open</span></div><h2>{ws.title}</h2><p><Clock3/> {new Date(`2000-01-01T${ws.time}`).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</p><p><MapPin/> {ws.location}</p><p><UserRound/> Led by {ws.facilitator}</p><div className="attendance-bar"><span style={{width:`${ws.registeredUserIds.length/ws.capacity*100}%`}}/></div><small>{ws.registeredUserIds.length} of {ws.capacity} registered</small><div className="managed-actions"><Button variant={registered?"secondary":"primary"} onClick={()=>register(ws)}>{registered?<><Check/> Registered</>:<>Register <ArrowRight/></>}</Button>{user?.role==="senior"&&ws.attendedUserIds.includes(user.uid)&&<Button variant="ghost" onClick={()=>setFeedbackFor(ws)}><Star/> Give feedback</Button>}</div></div></article>})}</div><div className="privacy-banner workshop-privacy"><ShieldCheck/><div><b>What registration stores</b><p>Your account ID and attendance status only. Workshops do not collect diagnoses, medical records, treatment information, or insurance details.</p></div></div></div></section><SurveyModal workshop={feedbackFor} open={!!feedbackFor} onClose={()=>setFeedbackFor(null)} onSave={s=>{surveys.save([...surveys.items,s]);setFeedbackFor(null);setMessage("Thank you. Your feedback was saved.")}} userId={user?.uid||""}/></>;
+}
+
+function SurveyModal({workshop,open,onClose,onSave,userId}:{workshop:Workshop|null;open:boolean;onClose:()=>void;onSave:(s:WorkshopSurvey)=>void;userId:string}){
+  const [before,setBefore]=useState(2);const [after,setAfter]=useState(4);const [helpful,setHelpful]=useState(5);const [comments,setComments]=useState("");
+  return <Modal title={`Workshop feedback${workshop?`: ${workshop.title}`:""}`} open={open} onClose={onClose}><form className="form-stack" onSubmit={e=>{e.preventDefault();if(workshop)onSave({id:crypto.randomUUID(),workshopId:workshop.id,userId,beforeConfidence:before,afterConfidence:after,helpfulness:helpful,comments,createdAt:new Date().toISOString()})}}><p className="muted">This survey measures confidence using technology, not health outcomes.</p><Rating label="Before the workshop, how confident did you feel?" value={before} setValue={setBefore}/><Rating label="After the workshop, how confident do you feel?" value={after} setValue={setAfter}/><Rating label="How helpful was the workshop?" value={helpful} setValue={setHelpful}/><label>What helped you most? <span>Optional</span><textarea value={comments} onChange={e=>setComments(e.target.value)} placeholder="Share a short comment"/></label><div className="form-actions"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit"><Save/> Save feedback</Button></div></form></Modal>;
+}
+
+function Rating({label,value,setValue}:{label:string;value:number;setValue:(n:number)=>void}){return <fieldset className="rating"><legend>{label}</legend><div>{[1,2,3,4,5].map(n=><button type="button" key={n} className={value===n?"active":""} onClick={()=>setValue(n)} aria-label={`${n} out of 5`} aria-pressed={value===n}>{n}<Star fill={value>=n?"currentColor":"none"}/></button>)}</div><small>1 = not confident · 5 = very confident</small></fieldset>}
+
+function AdminDashboard(){
+  const {user,loading}=useAuth();const workshops=useCloudCollection<Workshop>("workshops",sampleWorkshops,"shared");const surveys=useCloudCollection<WorkshopSurvey>("surveys",sampleSurveys,"shared");
+  const [open,setOpen]=useState(false);const [message,setMessage]=useState("");
+  if(loading)return <LoadingState label="Opening admin dashboard…"/>;if(!user)return <SignInRequired/>;if(user.role!=="volunteer")return <RoleNotice role="senior"/>;
+  const avgBefore=surveys.items.reduce((a,s)=>a+s.beforeConfidence,0)/Math.max(surveys.items.length,1);const avgAfter=surveys.items.reduce((a,s)=>a+s.afterConfidence,0)/Math.max(surveys.items.length,1);const improvement=Math.round((avgAfter-avgBefore)/Math.max(avgBefore,1)*100);const attendance=workshops.items.reduce((a,w)=>a+w.attendedUserIds.length,0);const registered=workshops.items.reduce((a,w)=>a+w.registeredUserIds.length,0);
+  const analytics=[{name:"Before",confidence:Number(avgBefore.toFixed(1))},{name:"After",confidence:Number(avgAfter.toFixed(1))}];
+  return <><PageHeader eyebrow="Volunteer / Admin dashboard" title="Community impact at a glance" text="Manage workshops, track participation, and measure growth in digital health technology confidence." icon={<ClipboardList/>}/><section className="section compact"><div className="container dashboard-shell">{message&&<div className="success-banner"><CheckCircle2/>{message}</div>}<div className="dashboard-summary admin"><StatCard value={String(sampleImpact.seniorsHelped)} label="Seniors helped" icon={<Users/>}/><StatCard value={String(sampleImpact.workshopsCompleted)} label="Workshops completed" icon={<Laptop/>}/><StatCard value={String(sampleImpact.volunteerHours)} label="Volunteer hours" icon={<Clock3/>}/><StatCard value={`${sampleImpact.satisfaction}%`} label="Satisfaction" icon={<Heart/>}/><StatCard value={`${improvement}%`} label="Confidence improvement" icon={<Sparkles/>}/></div>
+      <div className="admin-grid"><section className="dashboard-card span-2"><div className="card-title"><div><span className="eyebrow">Workshop operations</span><h2>Upcoming workshops</h2></div><button className="button button-primary" onClick={()=>setOpen(true)}><Plus/> Create workshop</button></div><div className="admin-table" role="table" aria-label="Workshop management"><div className="admin-row header" role="row"><span>Workshop</span><span>Registration</span><span>Attendance</span><span>Actions</span></div>{workshops.items.map(ws=><div className="admin-row" role="row" key={ws.id}><span><b>{ws.title}</b><small>{new Date(`${ws.date}T12:00`).toLocaleDateString()} · {ws.location}</small></span><span>{ws.registeredUserIds.length} / {ws.capacity}</span><span>{ws.attendedUserIds.length} checked in</span><span><button onClick={()=>{const next={...ws,attendedUserIds:ws.registeredUserIds};workshops.save(workshops.items.map(x=>x.id===ws.id?next:x));setMessage("Attendance marked for registered participants.")}}><Check/> Mark attendance</button></span></div>)}</div></section>
+        <section className="dashboard-card"><span className="eyebrow">Learning outcomes</span><h2>Confidence change</h2><ResponsiveContainer width="100%" height={230}><AreaChart data={analytics}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="name"/><YAxis domain={[0,5]}/><Tooltip/><Area type="monotone" dataKey="confidence" stroke="#167f82" strokeWidth={4} fill="#dff2f1"/></AreaChart></ResponsiveContainer><div className="metric-callout"><Sparkles/><div><strong>{improvement}% improvement</strong><p>Average confidence rose from {avgBefore.toFixed(1)} to {avgAfter.toFixed(1)} out of 5.</p></div></div></section>
+        <section className="dashboard-card"><span className="eyebrow">Participation</span><h2>Attendance overview</h2><div className="big-metric">{registered?Math.round(attendance/registered*100):0}%</div><div className="progress large"><span style={{width:`${registered?attendance/registered*100:0}%`}}/></div><p className="muted">{attendance} attended out of {registered} registrations across current workshop records.</p></section>
+        <section className="dashboard-card span-2"><div className="card-title"><div><span className="eyebrow">Senior feedback</span><h2>Recent survey responses</h2></div><span className="chip">{surveys.items.length} responses</span></div><div className="feedback-grid">{surveys.items.slice(-4).map(s=><blockquote key={s.id}><div>{[1,2,3,4,5].map(n=><Star key={n} fill={n<=s.helpfulness?"currentColor":"none"}/>)}</div><p>“{s.comments||"Helpful workshop."}”</p><small>Confidence: {s.beforeConfidence} → {s.afterConfidence}</small></blockquote>)}</div></section>
+      </div>
+    </div></section><WorkshopForm open={open} onClose={()=>setOpen(false)} onSave={ws=>{workshops.save([...workshops.items,ws]);setOpen(false);setMessage("Workshop created successfully.")}} facilitator={user.name}/></>;
+}
+
+function WorkshopForm({open,onClose,onSave,facilitator}:{open:boolean;onClose:()=>void;onSave:(w:Workshop)=>void;facilitator:string}){
+  const [form,setForm]=useState({title:"",date:"",time:"10:00",location:"",capacity:16,topic:"Phone basics"});
+  return <Modal title="Create a workshop" open={open} onClose={onClose}><form className="form-stack" onSubmit={e=>{e.preventDefault();onSave({id:crypto.randomUUID(),...form,facilitator,registeredUserIds:[],attendedUserIds:[]})}}><label>Workshop title<input required value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Example: Telehealth Made Easy"/></label><div className="form-row"><label>Date<input required type="date" value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/></label><label>Time<input required type="time" value={form.time} onChange={e=>setForm({...form,time:e.target.value})}/></label></div><label>Location<input required value={form.location} onChange={e=>setForm({...form,location:e.target.value})} placeholder="Library or senior center"/></label><div className="form-row"><label>Topic<select value={form.topic} onChange={e=>setForm({...form,topic:e.target.value})}><option>Phone basics</option><option>Telehealth</option><option>Patient portals</option><option>Online safety</option></select></label><label>Capacity<input min={1} max={100} type="number" value={form.capacity} onChange={e=>setForm({...form,capacity:Number(e.target.value)})}/></label></div><div className="form-actions"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit"><Plus/> Create workshop</Button></div></form></Modal>;
+}
+
+function LoadingState({label}:{label:string}){return <section className="section"><div className="container loading-state" role="status"><span/><span/><span/><p>{label}</p></div></section>}
+function EmptyState({text}:{text:string}){return <div className="empty-inline"><BookOpen/><p>{text}</p></div>}
+function SignInRequired(){return <><PageHeader eyebrow="Account needed" title="Please sign in first" text="Your dashboard keeps your tools and progress together." icon={<LogIn/>}/><section className="section compact"><div className="container center-card"><ShieldCheck/><h2>Your information stays private</h2><p>Use a demo account or your organization’s Firebase account.</p><Link className="button button-primary" href="/login">Go to sign in <ArrowRight/></Link></div></section></>}
+function RoleNotice({role}:{role:"senior"|"volunteer"}){return <section className="section"><div className="container center-card"><Users/><h2>This dashboard is for {role==="senior"?"Senior Users":"Volunteers and Admins"}</h2><p>Open the dashboard that matches your account role.</p><Link className="button button-primary" href={role==="senior"?"/dashboard":"/admin"}>Open my dashboard</Link></div></section>}
+
 export function HealthConnectApp() {
   const pathname=usePathname(); const [dark,setDark]=useLocalStorage("hc-dark-mode",false);
   useEffect(()=>{document.documentElement.classList.toggle("dark",dark)},[dark]);
-  const page = pathname === "/wellness-tracker" ? <WellnessPage/> : pathname === "/medication-reminders" ? <MedicationPage/> : pathname === "/appointments" ? <AppointmentsPage/> : pathname === "/learn" ? <LearnPage/> : pathname === "/volunteer" ? <VolunteerPage/> : pathname === "/about" ? <AboutPage/> : pathname === "/contact" ? <ContactPage/> : <HomePage/>;
-  return <><Navbar dark={dark} setDark={setDark}/><main id="main">{page}</main><Footer/></>;
+  const page = pathname === "/login" ? <LoginPage/> : pathname === "/dashboard" ? <SeniorDashboard/> : pathname === "/admin" ? <AdminDashboard/> : pathname === "/workshops" ? <WorkshopsPage/> : pathname === "/wellness-tracker" ? <WellnessPage/> : pathname === "/medication-reminders" ? <MedicationPage/> : pathname === "/appointments" ? <AppointmentsPage/> : pathname === "/learn" ? <LearnPage/> : pathname === "/volunteer" ? <VolunteerPage/> : pathname === "/about" ? <AboutPage/> : pathname === "/contact" ? <ContactPage/> : <HomePage/>;
+  return <><AccessibilityBar/><Navbar dark={dark} setDark={setDark}/><main id="main">{page}</main><Footer/></>;
 }

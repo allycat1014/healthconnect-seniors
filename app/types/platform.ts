@@ -53,7 +53,25 @@ export interface HelpContact {
   organization: string;
   category: HelpContactCategory;
   notes: string;
+  photoUrl?: string;
   isDefault?: boolean;
+}
+
+export type HelpRequestStatus = "New" | "Matched" | "Scheduled" | "Completed";
+
+export interface HelpRequest {
+  id: string;
+  seniorId: string;
+  seniorName: string;
+  issueType: string;
+  description: string;
+  preferredTime: string;
+  status: HelpRequestStatus;
+  assignedVolunteerId?: string;
+  assignedVolunteerName?: string;
+  scheduledAt?: string;
+  volunteerResponse?: string;
+  createdAt: string;
 }
 
 export interface ImpactMetrics {

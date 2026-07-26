@@ -11,18 +11,20 @@ export function useCloudCollection<T extends { id: string }>(name:string, seed:T
   const key=scope==="shared"?`hc-shared-${name}`:`hc-${profileUid}-${name}`;
   const [items,setItems]=useState<T[]>(seed);
   const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
   const [error,setError]=useState("");
 
   useEffect(()=>{
     let active=true;
     (async()=>{
       try{
+        setLoading(true);setError("");
         const local=window.localStorage.getItem(key);
-        if(local&&active)setItems(JSON.parse(local) as T[]);
+        if((!user||user.demo)&&local&&active)setItems(JSON.parse(local) as T[]);
         if(firestore&&user&&!user.demo){
           const ref=scope==="shared"?collection(firestore,name):collection(firestore,"users",profileUid,name);
           const snap=await getDocs(ref);
-          if(!snap.empty&&active)setItems(snap.docs.map(d=>d.data() as T));
+          if(active)setItems(snap.empty?seed:snap.docs.map(d=>({id:d.id,...d.data()} as T)));
         }
       }catch{if(active)setError("We could not load your saved information. Please try again.");}
       finally{if(active)setLoading(false);}
@@ -31,7 +33,8 @@ export function useCloudCollection<T extends { id: string }>(name:string, seed:T
   },[key,name,profileUid,scope,user]);
 
   const save=async(next:T[])=>{
-    setItems(next);window.localStorage.setItem(key,JSON.stringify(next));
+    const previous=items;setItems(next);setError("");setSaving(true);
+    if(!user||user.demo)window.localStorage.setItem(key,JSON.stringify(next));
     if(firestore&&user&&!user.demo){
       const db=firestore;
       const removed=items.filter(existing=>!next.some(item=>item.id===existing.id));
@@ -39,8 +42,14 @@ export function useCloudCollection<T extends { id: string }>(name:string, seed:T
         ...next.map(item=>scope==="shared"?setDoc(doc(db,name,item.id),item):setDoc(doc(db,"users",profileUid,name,item.id),item)),
         ...removed.map(item=>scope==="shared"?deleteDoc(doc(db,name,item.id)):deleteDoc(doc(db,"users",profileUid,name,item.id)))
       ]);}
-      catch{setError("Saved on this device. Cloud sync will retry when available.");}
+      catch{
+        setItems(previous);
+        setError("We could not save this information. Please check your connection and try again.");
+        setSaving(false);
+        throw new Error("Firestore save failed");
+      }
     }
+    setSaving(false);
   };
-  return {items,save,loading,error};
+  return {items,save,loading,saving,error};
 }

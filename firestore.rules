@@ -12,7 +12,7 @@ service cloud.firestore {
       allow create: if owns(uid);
       match /{collectionName}/{documentId} {
         allow read, write: if owns(uid) ||
-          (collectionName == "help-contacts" && isVolunteer());
+          (collectionName == "contacts" && isVolunteer());
       }
     }
     match /workshops/{workshopId} {

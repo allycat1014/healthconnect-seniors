@@ -18,6 +18,7 @@ import { sampleImpact, sampleSurveys, sampleWorkshops } from "../lib/sample-data
 import type { HelpContact, HelpContactCategory, HelpRequest, SavedResource, Workshop, WorkshopSurvey } from "../types/platform";
 
 type WellnessState = { date: string; tasks: string[]; mood: string; notes: string };
+type WellnessRecord = WellnessState & { id: string; wellnessStatus: string; percent: number };
 type Reminder = { id: string; name: string; time: string; days: string[]; notes: string };
 type Appointment = { id: string; doctor: string; location: string; date: string; time: string; reason: string; reminder: boolean };
 
@@ -172,18 +173,25 @@ function HomePage() {
 }
 
 function WellnessPage() {
+  const {user,loading:authLoading}=useAuth();
   const today = new Date().toISOString().slice(0, 10);
-  const [state, setState] = useLocalStorage<WellnessState>("hc-wellness", { date: today, tasks: [], mood: "", notes: "" });
+  const entries=useCloudCollection<WellnessRecord>("wellness_entries",[]);
+  const [state, setState] = useState<WellnessState>({ date: today, tasks: [], mood: "", notes: "" });
+  const [message,setMessage]=useState("");
+  useEffect(()=>{const saved=entries.items.find(x=>x.date===today);if(saved)setState({date:saved.date,tasks:saved.tasks||[],mood:saved.wellnessStatus||saved.mood||"",notes:saved.notes||""})},[entries.items,today]);
   const completion = Math.round((state.tasks.length / wellnessItems.length) * 100);
   const toggle = (id: string) => setState(s => ({...s, date: today, tasks: s.tasks.includes(id) ? s.tasks.filter(x => x !== id) : [...s.tasks, id]}));
+  const save=async()=>{try{const record:WellnessRecord={id:today,date:today,tasks:state.tasks,mood:state.mood,wellnessStatus:state.mood||"Not selected",notes:state.notes,percent:completion};await entries.save([...entries.items.filter(x=>x.id!==today),record]);setMessage("Today’s wellness check-in was saved.");setTimeout(()=>setMessage(""),4000)}catch{/* The collection hook presents a clear error. */}};
+  if(authLoading)return <LoadingState label="Opening your wellness tracker…"/>;
+  if(!user)return <SignInRequired/>;
   return <><PageHeader eyebrow="Your daily check-in" title="How are you doing today?" text="Take a quiet moment to notice your everyday routines. This is for personal reflection only." icon={<Activity />} />
     <section className="section compact"><div className="container tracker-layout">
-      <div><div className="progress-card"><div><span className="progress-ring" style={{"--value": `${completion * 3.6}deg`} as React.CSSProperties}><b>{completion}%</b></span><div><span className="eyebrow">Today’s progress</span><h2>{completion === 100 ? "Wonderful work!" : "One step at a time"}</h2><p>{state.tasks.length} of {wellnessItems.length} daily items completed</p></div></div><div className="progress large"><span style={{width:`${completion}%`}} /></div></div>
+      <div>{message&&<div className="success-banner" role="status" aria-live="polite"><CheckCircle2/>{message}</div>}{entries.error&&<div className="form-error" role="alert">{entries.error}</div>}<div className="progress-card"><div><span className="progress-ring" style={{"--value": `${completion * 3.6}deg`} as React.CSSProperties}><b>{completion}%</b></span><div><span className="eyebrow">Today’s progress</span><h2>{completion === 100 ? "Wonderful work!" : "One step at a time"}</h2><p>{state.tasks.length} of {wellnessItems.length} daily items completed</p></div></div><div className="progress large"><span style={{width:`${completion}%`}} /></div></div>
         <div className="checklist-card"><h2>Daily wellness checklist</h2><p>Choose the items you completed today.</p><div className="wellness-grid">{wellnessItems.map(item => { const Icon = item.icon; const checked = state.tasks.includes(item.id); return <button key={item.id} className={cn("wellness-item", checked && "checked")} onClick={() => toggle(item.id)} aria-pressed={checked}><span className={`mini-icon ${item.color}`}><Icon /></span><b>{item.label}</b><span className="check-circle">{checked && <Check />}</span></button>;})}</div></div>
       </div>
       <aside><div className="side-card"><span className="streak-icon">🔥</span><b>5 day streak</b><p>You checked in five days in a row.</p><div className="week-dots">{["M","T","W","T","F","S","S"].map((d,i)=><span key={i} className={i<5?"done":""}>{i<5?<Check />:d}</span>)}</div></div>
         <div className="side-card"><h2>How do you feel?</h2><div className="moods">{[["Great","😊"],["Okay","🙂"],["Tired","😴"],["Low","😔"]].map(([m,e])=><button key={m} className={state.mood===m?"selected":""} onClick={()=>setState(s=>({...s,mood:m}))}><span>{e}</span>{m}</button>)}</div></div>
-        <div className="side-card"><label htmlFor="wellness-notes"><b>Notes for yourself</b><span>Optional</span></label><textarea id="wellness-notes" placeholder="What would you like to remember?" value={state.notes} onChange={e=>setState(s=>({...s,notes:e.target.value}))}/><p className="saved-note"><CheckCircle2 /> Saved automatically on this device</p></div>
+        <div className="side-card"><label htmlFor="wellness-notes"><b>Notes for yourself</b><span>Optional</span></label><textarea id="wellness-notes" placeholder="What would you like to remember?" value={state.notes} onChange={e=>setState(s=>({...s,notes:e.target.value}))}/><Button className="full" onClick={save} disabled={entries.saving}><Save/> {entries.saving?"Saving…":"Save today’s check-in"}</Button><p className="saved-note"><ShieldCheck /> Saved securely to your account</p></div>
       </aside>
     </div></section></>;
 }
@@ -277,36 +285,44 @@ function ContactPage() {
 }
 
 function LoginPage(){
-  const {user,login,firebaseReady}=useAuth();
+  const {user,login,signup,firebaseReady}=useAuth();
+  const [mode,setMode]=useState<"login"|"signup">("login");
+  const [name,setName]=useState("");
   const [email,setEmail]=useState("senior@healthconnect.demo");
   const [password,setPassword]=useState("Senior123!");
   const [busy,setBusy]=useState(false);const [error,setError]=useState("");
   if(user)return <><PageHeader eyebrow="Welcome back" title={`Hello, ${user.name.split(" ")[0]}`} text="Your account is ready. Open your personalized workspace below." icon={<UserRound/>}/><section className="section compact"><div className="container narrow center-card"><CheckCircle2/><h2>You are signed in</h2><p>Role: {user.role==="senior"?"Senior User":"Volunteer / Admin"}</p><Link className="button button-primary" href={user.role==="senior"?"/dashboard":"/admin"}>Open dashboard <ArrowRight/></Link></div></section></>;
-  const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError("");try{await login(email,password)}catch(err){setError(err instanceof Error?err.message:"We could not sign you in.")}finally{setBusy(false)}};
+  const friendlyAuthError=(err:unknown)=>{
+    const code=typeof err==="object"&&err&&"code" in err?String((err as {code:unknown}).code):"";
+    if(code.includes("email-already-in-use"))return "That email already has an account. Choose Sign in instead.";
+    if(code.includes("weak-password"))return "Please choose a stronger password with at least 6 characters.";
+    if(code.includes("invalid-credential")||code.includes("wrong-password")||code.includes("user-not-found"))return "The email or password does not match. Please try again.";
+    if(code.includes("network-request-failed"))return "We could not connect. Please check your internet connection and try again.";
+    return err instanceof Error?err.message:"We could not complete that request. Please try again.";
+  };
+  const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError("");try{if(mode==="signup")await signup(name.trim(),email.trim(),password);else await login(email.trim(),password)}catch(err){setError(friendlyAuthError(err))}finally{setBusy(false)}};
   const choose=(role:"senior"|"volunteer")=>{if(role==="senior"){setEmail("senior@healthconnect.demo");setPassword("Senior123!")}else{setEmail("volunteer@healthconnect.demo");setPassword("Volunteer123!")}};
   return <><PageHeader eyebrow="Your personal workspace" title="Sign in to HealthConnect" text="Use a demo account for presentations, or connect Firebase for real community accounts." icon={<LogIn/>}/>
-    <section className="section compact"><div className="container login-layout"><div className="login-card"><span className="eyebrow">Secure sign in</span><h2>Welcome back</h2><p className="muted">We store learning and scheduling information only—not medical records or sensitive health details.</p><form className="form-stack" onSubmit={submit}><label>Email address<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input required type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<div className="form-error" role="alert">{error}</div>}<Button type="submit" disabled={busy} className="full">{busy?"Signing in…":<>Sign in <ArrowRight/></>}</Button></form><p className="service-status"><span className={firebaseReady?"online":"demo"}/>{firebaseReady?"Firebase connected":"Demo mode — Firebase ready to configure"}</p></div>
+    <section className="section compact"><div className="container login-layout"><div className="login-card"><span className="eyebrow">Secure account access</span><h2>{mode==="login"?"Welcome back":"Create a senior account"}</h2><p className="muted">We store learning and scheduling information only—not medical records or sensitive health details.</p><div className="auth-mode" role="group" aria-label="Choose sign in or create account"><button className={mode==="login"?"active":""} onClick={()=>{setMode("login");setError("")}} aria-pressed={mode==="login"}>Sign in</button><button className={mode==="signup"?"active":""} onClick={()=>{setMode("signup");setName("");setEmail("");setPassword("");setError("")}} aria-pressed={mode==="signup"}>Create account</button></div><form className="form-stack" onSubmit={submit}>{mode==="signup"&&<label>Your name<input required autoComplete="name" value={name} onChange={e=>setName(e.target.value)} placeholder="Example: Margaret Reed"/></label>}<label>Email address<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input required minLength={6} type="password" autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)}/><small>{mode==="signup"?"Use at least 6 characters. Write it down somewhere safe.":""}</small></label>{error&&<div className="form-error" role="alert">{error}</div>}<Button type="submit" disabled={busy} className="full">{busy?(mode==="signup"?"Creating your account…":"Signing in…"):<>{mode==="signup"?"Create my account":"Sign in"} <ArrowRight/></>}</Button></form><p className="service-status"><span className={firebaseReady?"online":"demo"}/>{firebaseReady?"Firebase connected":"Demo mode — Firebase ready to configure"}</p></div>
       <aside className="demo-accounts"><span className="eyebrow">Presentation accounts</span><h2>Try both experiences</h2><button onClick={()=>choose("senior")}><span className="feature-icon teal"><UserRound/></span><span><b>Senior User</b><small>Wellness, reminders, progress, saved guides</small><code>senior@healthconnect.demo</code></span><ArrowRight/></button><button onClick={()=>choose("volunteer")}><span className="feature-icon blue"><HeartHandshake/></span><span><b>Volunteer / Admin</b><small>Workshops, attendance, surveys, impact</small><code>volunteer@healthconnect.demo</code></span><ArrowRight/></button><div className="privacy-mini"><ShieldCheck/><p><b>Privacy first</b><br/>Demo information stays in this browser. Real accounts use Firebase security rules and per-user records.</p></div></aside>
     </div></section></>;
 }
 
-type WellnessRecord={id:string;date:string;tasks:string[];mood:string;notes:string;percent:number};
-
 function SeniorDashboard(){
   const {user,loading:authLoading}=useAuth();
   const today=new Date().toISOString().slice(0,10);
-  const wellness=useCloudCollection<WellnessRecord>("wellness",[
-    {id:"2026-07-20",date:"2026-07-20",tasks:["water","walk","sleep","meal"],mood:"Okay",notes:"",percent:67},
-    {id:"2026-07-21",date:"2026-07-21",tasks:["medication","water","walk","sleep","meal"],mood:"Great",notes:"",percent:83},
-    {id:"2026-07-22",date:"2026-07-22",tasks:["medication","water","walk","exercise","sleep","meal"],mood:"Great",notes:"",percent:100},
-    {id:"2026-07-23",date:"2026-07-23",tasks:["water","exercise","sleep","meal"],mood:"Okay",notes:"",percent:67},
-    {id:"2026-07-24",date:"2026-07-24",tasks:["medication","water","walk","meal"],mood:"Okay",notes:"",percent:67},
-    {id:"2026-07-25",date:"2026-07-25",tasks:["medication","water","walk","sleep","meal"],mood:"Great",notes:"",percent:83}
+  const wellness=useCloudCollection<WellnessRecord>("wellness_entries",[
+    {id:"2026-07-20",date:"2026-07-20",tasks:["water","walk","sleep","meal"],mood:"Okay",wellnessStatus:"Okay",notes:"",percent:67},
+    {id:"2026-07-21",date:"2026-07-21",tasks:["medication","water","walk","sleep","meal"],mood:"Great",wellnessStatus:"Great",notes:"",percent:83},
+    {id:"2026-07-22",date:"2026-07-22",tasks:["medication","water","walk","exercise","sleep","meal"],mood:"Great",wellnessStatus:"Great",notes:"",percent:100},
+    {id:"2026-07-23",date:"2026-07-23",tasks:["water","exercise","sleep","meal"],mood:"Okay",wellnessStatus:"Okay",notes:"",percent:67},
+    {id:"2026-07-24",date:"2026-07-24",tasks:["medication","water","walk","meal"],mood:"Okay",wellnessStatus:"Okay",notes:"",percent:67},
+    {id:"2026-07-25",date:"2026-07-25",tasks:["medication","water","walk","sleep","meal"],mood:"Great",wellnessStatus:"Great",notes:"",percent:83}
   ]);
   const reminders=useCloudCollection<Reminder>("reminders",[{id:"r1",name:"Morning medication",time:"09:00",days:["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],notes:"Follow the schedule from my healthcare professional."}]);
   const appointments=useCloudCollection<Appointment>("appointments",[{id:"a1",doctor:"Dr. Maya Chen",location:"Cedar Family Clinic",date:"2026-08-14",time:"10:30",reason:"Annual wellness visit",reminder:true}]);
   const saved=useCloudCollection<SavedResource>("saved-resources",[{id:"guide-telehealth",title:"Joining a video appointment",category:"Telehealth"}]);
-  const helpContacts=useCloudCollection<HelpContact>("help-contacts",sampleHelpContacts);
+  const helpContacts=useCloudCollection<HelpContact>("contacts",sampleHelpContacts);
   const helpRequests=useCloudCollection<HelpRequest>("helpRequests",[],"shared");
   const [tasks,setTasks]=useState<string[]>(wellness.items.find(x=>x.date===today)?.tasks||[]);
   const [mood,setMood]=useState("Okay"); const [message,setMessage]=useState("");
@@ -316,10 +332,10 @@ function SeniorDashboard(){
   if(!user)return <SignInRequired/>;
   if(user.role!=="senior")return <RoleNotice role="volunteer"/>;
   const completion=Math.round(tasks.length/wellnessItems.length*100);
-  const saveToday=async()=>{const record={id:today,date:today,tasks,mood,notes:"",percent:completion};await wellness.save([...wellness.items.filter(x=>x.id!==today),record]);setMessage("Today’s check-in was saved safely.");setTimeout(()=>setMessage(""),4000)};
-  const chart=[...wellness.items,{id:today,date:today,tasks,mood,notes:"",percent:completion}].slice(-7).map((x,i)=>({day:i===6?"Today":new Date(`${x.date}T12:00`).toLocaleDateString("en-US",{weekday:"short"}),progress:x.percent}));
+  const saveToday=async()=>{const record={id:today,date:today,tasks,mood,wellnessStatus:mood,notes:"",percent:completion};try{await wellness.save([...wellness.items.filter(x=>x.id!==today),record]);setMessage("Today’s check-in was saved safely.");setTimeout(()=>setMessage(""),4000)}catch{/* The collection hook presents a clear error. */}};
+  const chart=[...wellness.items,{id:today,date:today,tasks,mood,wellnessStatus:mood,notes:"",percent:completion}].slice(-7).map((x,i)=>({day:i===6?"Today":new Date(`${x.date}T12:00`).toLocaleDateString("en-US",{weekday:"short"}),progress:x.percent}));
   return <><PageHeader eyebrow="Senior dashboard" title={`Good day, ${user.name.split(" ")[0]}`} text="Your simple home for daily routines, reminders, appointments, and learning." icon={<Gauge/>}/>
-    <section className="section compact"><div className="container dashboard-shell">{message&&<div className="success-banner" role="status"><CheckCircle2/>{message}</div>}<div className="privacy-banner"><ShieldCheck/><div><b>Your privacy matters</b><p>HealthConnect stores general learning and scheduling information. Do not enter diagnoses, test results, insurance numbers, or other sensitive medical details.</p></div></div>
+    <section className="section compact"><div className="container dashboard-shell">{message&&<div className="success-banner" role="status"><CheckCircle2/>{message}</div>}{wellness.error&&<div className="form-error" role="alert">{wellness.error}</div>}<div className="privacy-banner"><ShieldCheck/><div><b>Your privacy matters</b><p>HealthConnect stores general learning and scheduling information. Do not enter diagnoses, test results, insurance numbers, or other sensitive medical details.</p></div></div>
       <button className="need-help-button" onClick={()=>setHelpOpen(true)} aria-label="I need help. Show trusted support options now."><span className="need-help-icon"><Phone/></span><span><small>Technology feels confusing?</small><strong>I Need Help</strong><p>See trusted people or ask a volunteer in one click.</p></span><span className="need-help-action">Show help <ArrowRight/></span></button>
       <div className="dashboard-summary"><StatCard value={`${completion}%`} label="Today complete" icon={<Activity/>}/><StatCard value="6 days" label="Current streak" icon={<Sparkles/>}/><StatCard value={String(reminders.items.length)} label="Reminders" icon={<Bell/>}/><StatCard value={String(saved.items.length)} label="Saved guides" icon={<Bookmark/>}/></div>
       <div className="dashboard-grid"><section className="dashboard-card span-2"><div className="card-title"><div><span className="eyebrow">Today</span><h2>Daily wellness check-in</h2></div><strong>{completion}%</strong></div><p className="muted">This is a personal routine checklist, not a health assessment.</p><div className="dashboard-checks">{wellnessItems.map(item=>{const Icon=item.icon;const checked=tasks.includes(item.id);return <button key={item.id} className={checked?"done":""} onClick={()=>setTasks(x=>x.includes(item.id)?x.filter(v=>v!==item.id):[...x,item.id])} aria-pressed={checked}><Icon/><span>{item.label}</span>{checked&&<Check/>}</button>})}</div><div className="dashboard-save"><div className="quick-mood"><span>How do you feel?</span>{[["Great","😊"],["Okay","🙂"],["Tired","😴"]].map(([label,emoji])=><button key={label} className={mood===label?"active":""} onClick={()=>setMood(label)} aria-pressed={mood===label}>{emoji} {label}</button>)}</div><Button onClick={saveToday}><Save/> Save today</Button></div></section>
@@ -370,7 +386,7 @@ const sampleHelpContacts:HelpContact[]=[
 function HelpContactsPage(){
   const {user,loading:authLoading}=useAuth();
   const profileUid=user?.role==="volunteer"?"demo-senior":user?.uid;
-  const contacts=useCloudCollection<HelpContact>("help-contacts",sampleHelpContacts,"user",profileUid);
+  const contacts=useCloudCollection<HelpContact>("contacts",sampleHelpContacts,"user",profileUid);
   const [category,setCategory]=useState<HelpContactCategory|"All">("All");const [open,setOpen]=useState(false);const [editing,setEditing]=useState<HelpContact|undefined>();const [remove,setRemove]=useState<HelpContact|null>(null);const [message,setMessage]=useState("");
   if(authLoading)return <LoadingState label="Opening your help contacts…"/>;if(!user)return <SignInRequired/>;
   const visible=category==="All"?contacts.items:contacts.items.filter(c=>c.category===category);

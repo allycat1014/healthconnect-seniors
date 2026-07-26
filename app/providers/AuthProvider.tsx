@@ -1,8 +1,14 @@
 "use client";
 
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+} from "firebase/auth";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { firebaseAuth, firebaseConfigured, firestore } from "../lib/firebase";
 import type { PlatformUser, UserRole } from "../types/platform";
 
@@ -11,6 +17,7 @@ type AuthContextValue = {
   loading: boolean;
   firebaseReady: boolean;
   login: (email: string, password: string) => Promise<void>;
+  signup: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -24,17 +31,27 @@ const demoAccounts: Record<string, { password: string; user: PlatformUser }> = {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user,setUser]=useState<PlatformUser|null>(null);
   const [loading,setLoading]=useState(true);
+  const [authError,setAuthError]=useState("");
 
   useEffect(()=>{
     const cached=window.localStorage.getItem("hc-demo-user");
-    if(cached) setUser(JSON.parse(cached) as PlatformUser);
+    let demoUser:PlatformUser|null=null;
+    if(cached){
+      try{demoUser=JSON.parse(cached) as PlatformUser;setUser(demoUser)}
+      catch{window.localStorage.removeItem("hc-demo-user")}
+    }
     if(!firebaseAuth){setLoading(false);return;}
     return onAuthStateChanged(firebaseAuth,async authUser=>{
-      if(!authUser){setLoading(false);return;}
+      if(!authUser){if(!demoUser)setUser(null);setLoading(false);return;}
       let role:UserRole="senior"; let name=authUser.displayName||"HealthConnect Member";
-      if(firestore){
-        const profile=await getDoc(doc(firestore,"users",authUser.uid));
-        if(profile.exists()){role=profile.data().role as UserRole;name=profile.data().name||name;}
+      try{
+        if(firestore){
+          const profile=await getDoc(doc(firestore,"users",authUser.uid));
+          if(profile.exists()){role=profile.data().role as UserRole;name=profile.data().name||name;}
+        }
+        setAuthError("");
+      }catch{
+        setAuthError("You are signed in, but we could not load your profile. Your saved tools may be temporarily unavailable.");
       }
       setUser({uid:authUser.uid,email:authUser.email||"",name,role});setLoading(false);
     });
@@ -49,8 +66,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if(!firebaseAuth) throw new Error("Firebase is not configured yet. Please use a demo account.");
     await signInWithEmailAndPassword(firebaseAuth,email,password);
   };
+  const signup=async(name:string,email:string,password:string)=>{
+    if(!firebaseAuth||!firestore) throw new Error("Firebase is not configured yet. Please use a demo account.");
+    const credential=await createUserWithEmailAndPassword(firebaseAuth,email,password);
+    await updateProfile(credential.user,{displayName:name});
+    await setDoc(doc(firestore,"users",credential.user.uid),{
+      name,
+      email:credential.user.email,
+      role:"senior",
+      createdAt:serverTimestamp(),
+    });
+    setUser({uid:credential.user.uid,email:credential.user.email||email,name,role:"senior"});
+  };
   const logout=async()=>{window.localStorage.removeItem("hc-demo-user");if(firebaseAuth)await signOut(firebaseAuth);setUser(null)};
-  return <AuthContext.Provider value={{user,loading,login,logout,firebaseReady:firebaseConfigured}}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{user,loading,login,signup,logout,firebaseReady:firebaseConfigured}}>
+    {authError&&<div className="form-error global-auth-error" role="alert">{authError}</div>}
+    {children}
+  </AuthContext.Provider>;
 }
 
 export function useAuth(){

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Activity, AlarmClock, ArrowRight, Bell, BookOpen, CalendarDays, Check,
   CheckCircle2, ChevronDown, Clock3, Droplets, Dumbbell, Heart,
@@ -286,10 +286,12 @@ function ContactPage() {
 
 function LoginPage(){
   const {user,login,signup,firebaseReady}=useAuth();
+  const router=useRouter();
   const [mode,setMode]=useState<"login"|"signup">("login");
   const [name,setName]=useState("");
   const [email,setEmail]=useState("senior@healthconnect.demo");
   const [password,setPassword]=useState("Senior123!");
+  const [confirmPassword,setConfirmPassword]=useState("");
   const [busy,setBusy]=useState(false);const [error,setError]=useState("");
   if(user)return <><PageHeader eyebrow="Welcome back" title={`Hello, ${user.name.split(" ")[0]}`} text="Your account is ready. Open your personalized workspace below." icon={<UserRound/>}/><section className="section compact"><div className="container narrow center-card"><CheckCircle2/><h2>You are signed in</h2><p>Role: {user.role==="senior"?"Senior User":"Volunteer / Admin"}</p><Link className="button button-primary" href={user.role==="senior"?"/dashboard":"/admin"}>Open dashboard <ArrowRight/></Link></div></section></>;
   const friendlyAuthError=(err:unknown)=>{
@@ -300,10 +302,21 @@ function LoginPage(){
     if(code.includes("network-request-failed"))return "We could not connect. Please check your internet connection and try again.";
     return err instanceof Error?err.message:"We could not complete that request. Please try again.";
   };
-  const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError("");try{if(mode==="signup")await signup(name.trim(),email.trim(),password);else await login(email.trim(),password)}catch(err){setError(friendlyAuthError(err))}finally{setBusy(false)}};
+  const openSignup=()=>{setMode("signup");setName("");setEmail("");setPassword("");setConfirmPassword("");setError("")};
+  const openLogin=()=>{setMode("login");setName("");setEmail("");setPassword("");setConfirmPassword("");setError("")};
+  const submit=async(e:FormEvent)=>{
+    e.preventDefault();setError("");
+    if(mode==="signup"&&password!==confirmPassword){setError("Your passwords do not match. Please enter the same password in both boxes.");return}
+    setBusy(true);
+    try{
+      if(mode==="signup"){await signup(name.trim(),email.trim(),password);router.replace("/dashboard")}
+      else await login(email.trim(),password);
+    }catch(err){setError(friendlyAuthError(err))}
+    finally{setBusy(false)}
+  };
   const choose=(role:"senior"|"volunteer")=>{if(role==="senior"){setEmail("senior@healthconnect.demo");setPassword("Senior123!")}else{setEmail("volunteer@healthconnect.demo");setPassword("Volunteer123!")}};
   return <><PageHeader eyebrow="Your personal workspace" title="Sign in to HealthConnect" text="Use a demo account for presentations, or connect Firebase for real community accounts." icon={<LogIn/>}/>
-    <section className="section compact"><div className="container login-layout"><div className="login-card"><span className="eyebrow">Secure account access</span><h2>{mode==="login"?"Welcome back":"Create a senior account"}</h2><p className="muted">We store learning and scheduling information only—not medical records or sensitive health details.</p><div className="auth-mode" role="group" aria-label="Choose sign in or create account"><button className={mode==="login"?"active":""} onClick={()=>{setMode("login");setError("")}} aria-pressed={mode==="login"}>Sign in</button><button className={mode==="signup"?"active":""} onClick={()=>{setMode("signup");setName("");setEmail("");setPassword("");setError("")}} aria-pressed={mode==="signup"}>Create account</button></div><form className="form-stack" onSubmit={submit}>{mode==="signup"&&<label>Your name<input required autoComplete="name" value={name} onChange={e=>setName(e.target.value)} placeholder="Example: Margaret Reed"/></label>}<label>Email address<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input required minLength={6} type="password" autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)}/><small>{mode==="signup"?"Use at least 6 characters. Write it down somewhere safe.":""}</small></label>{error&&<div className="form-error" role="alert">{error}</div>}<Button type="submit" disabled={busy} className="full">{busy?(mode==="signup"?"Creating your account…":"Signing in…"):<>{mode==="signup"?"Create my account":"Sign in"} <ArrowRight/></>}</Button></form><p className="service-status"><span className={firebaseReady?"online":"demo"}/>{firebaseReady?"Firebase connected":"Demo mode — Firebase ready to configure"}</p></div>
+    <section className="section compact"><div className="container login-layout"><div className="login-card"><span className="eyebrow">Secure account access</span><h2>{mode==="login"?"Welcome back":"Create a senior account"}</h2><p className="muted">We store learning and scheduling information only—not medical records or sensitive health details.</p><form className="form-stack" onSubmit={submit}>{mode==="signup"&&<label>Full name<input required autoComplete="name" value={name} onChange={e=>setName(e.target.value)} placeholder="Example: Margaret Reed"/></label>}<label>Email address<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input required minLength={6} type="password" autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)}/>{mode==="signup"&&<small>Use at least 6 characters. Write it down somewhere safe.</small>}</label>{mode==="signup"&&<label>Confirm password<input required minLength={6} type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} aria-describedby="confirm-password-help"/><small id="confirm-password-help">Enter the same password again.</small></label>}{error&&<div className="form-error" role="alert" aria-live="assertive">{error}</div>}<Button type="submit" disabled={busy} className="full">{busy?(mode==="signup"?"Creating your account…":"Signing in…"):<>{mode==="signup"?"Create my account":"Sign in"} <ArrowRight/></>}</Button></form>{mode==="login"?<button type="button" className="button button-secondary full create-account-button" onClick={openSignup}><UserRound/> Create Account</button>:<button type="button" className="back-to-signin" onClick={openLogin}>Already have an account? Sign in</button>}<p className="service-status"><span className={firebaseReady?"online":"demo"}/>{firebaseReady?"Firebase connected":"Demo mode — Firebase ready to configure"}</p></div>
       <aside className="demo-accounts"><span className="eyebrow">Presentation accounts</span><h2>Try both experiences</h2><button onClick={()=>choose("senior")}><span className="feature-icon teal"><UserRound/></span><span><b>Senior User</b><small>Wellness, reminders, progress, saved guides</small><code>senior@healthconnect.demo</code></span><ArrowRight/></button><button onClick={()=>choose("volunteer")}><span className="feature-icon blue"><HeartHandshake/></span><span><b>Volunteer / Admin</b><small>Workshops, attendance, surveys, impact</small><code>volunteer@healthconnect.demo</code></span><ArrowRight/></button><div className="privacy-mini"><ShieldCheck/><p><b>Privacy first</b><br/>Demo information stays in this browser. Real accounts use Firebase security rules and per-user records.</p></div></aside>
     </div></section></>;
 }

@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.GITHUB_PAGES === "true"
+      ? "https://allycat1014.github.io/healthconnect-seniors/"
+      : "https://healthconnect-seniors.realhrk1.chatgpt.site/"
+  ),
   title: {
     default: "HealthConnect Seniors",
     template: "%s | HealthConnect Seniors",
@@ -34,11 +33,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body
-        className={`${geistSans.variable} antialiased`}
-      >
-        {children}
-      </body>
+      <body className="antialiased">{children}</body>
     </html>
   );
 }

@@ -1,0 +1,60 @@
+# HealthConnect Seniors — Next Features
+
+This is the living product roadmap. Update it during planning conversations so the next development session can resume from any machine.
+
+## Now
+
+- [ ] Complete Firebase production setup
+  - Add the six `NEXT_PUBLIC_FIREBASE_*` GitHub Actions secrets.
+  - Enable Email/Password Authentication.
+  - Create Firestore and deploy `firestore.rules`.
+  - Add the GitHub Pages domain to Firebase authorized domains.
+- [ ] Enable GitHub Pages with GitHub Actions and verify the public URL.
+
+## Next
+
+- [ ] Password recovery
+  - Add an accessible “Forgot password?” flow using Firebase password-reset email.
+- [ ] Profile and account settings
+  - Let seniors update their display name and accessibility preferences.
+- [ ] Contact sharing safeguards
+  - Review volunteer-assisted contact setup permissions and add an audit-friendly confirmation flow.
+- [ ] Wellness history
+  - Add month navigation and an accessible history table alongside the weekly chart.
+- [ ] Reminder reliability
+  - Explore email/SMS reminder services while keeping medication content non-clinical.
+
+## Later
+
+- [ ] Multilingual interface, starting with Spanish.
+- [ ] Workshop calendar and capacity management.
+- [ ] Volunteer scheduling and senior-to-volunteer matching improvements.
+- [ ] Admin reporting exports for attendance, confidence surveys, and community impact.
+- [ ] Technology-help assistant with strict non-medical boundaries.
+
+## In progress
+
+Move actively implemented work here with an owner and start date.
+
+## Completed
+
+- [x] 2026-07-27 — Accessible Firebase email/password sign-up with Firestore senior profiles.
+- [x] 2026-07-27 — Per-user trusted contacts and wellness entry storage paths.
+- [x] 2026-07-27 — GitHub Pages build workflow and portable project-context documentation.
+
+## Feature discussion template
+
+Copy this section for each newly discussed feature:
+
+```text
+Feature:
+Problem it solves:
+Primary user:
+Proposed experience:
+Data or privacy considerations:
+Accessibility requirements:
+Dependencies:
+Open questions:
+Priority:
+Status:
+```

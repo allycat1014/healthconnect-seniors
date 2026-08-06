@@ -19,6 +19,7 @@ import type { HelpContact, HelpContactCategory, HelpRequest, SavedResource, Work
 
 type WellnessState = { date: string; tasks: string[]; mood: string; notes: string };
 type WellnessRecord = WellnessState & { id: string; wellnessStatus: string; percent: number };
+type WellnessTask = { id: string; label: string };
 type Reminder = { id: string; name: string; time: string; days: string[]; notes: string };
 type Appointment = { id: string; doctor: string; location: string; date: string; time: string; reason: string; reminder: boolean };
 
@@ -172,28 +173,37 @@ function HomePage() {
   </div>;
 }
 
+function WellnessTaskForm({onSave,onCancel}:{onSave:(task:WellnessTask)=>void;onCancel:()=>void}){
+  const [label,setLabel]=useState("");
+  return <form className="form-stack" onSubmit={e=>{e.preventDefault();const trimmed=label.trim();if(trimmed)onSave({id:crypto.randomUUID(),label:trimmed})}}><p className="form-instruction"><ClipboardList/><span>Add a simple personal task you would like to remember each day.</span></p><label>Task name<input required maxLength={80} value={label} onChange={e=>setLabel(e.target.value)} placeholder="Example: Call a friend" autoFocus/></label><div className="form-actions"><Button variant="ghost" onClick={onCancel}>Cancel</Button><Button type="submit"><Plus/> Add task</Button></div></form>;
+}
+
 function WellnessPage() {
   const {user,loading:authLoading}=useAuth();
   const today = new Date().toISOString().slice(0, 10);
   const entries=useCloudCollection<WellnessRecord>("wellness_entries",[]);
+  const customTasks=useCloudCollection<WellnessTask>("wellness_tasks",[]);
   const [state, setState] = useState<WellnessState>({ date: today, tasks: [], mood: "", notes: "" });
   const [message,setMessage]=useState("");
+  const [taskOpen,setTaskOpen]=useState(false);
+  const allWellnessItems=[...wellnessItems,...customTasks.items.map(task=>({...task,icon:ClipboardList,color:"teal"}))];
   useEffect(()=>{const saved=entries.items.find(x=>x.date===today);if(saved)setState({date:saved.date,tasks:saved.tasks||[],mood:saved.wellnessStatus||saved.mood||"",notes:saved.notes||""})},[entries.items,today]);
-  const completion = Math.round((state.tasks.length / wellnessItems.length) * 100);
+  const completedCount=state.tasks.filter(id=>allWellnessItems.some(item=>item.id===id)).length;
+  const completion = Math.round((completedCount / allWellnessItems.length) * 100);
   const toggle = (id: string) => setState(s => ({...s, date: today, tasks: s.tasks.includes(id) ? s.tasks.filter(x => x !== id) : [...s.tasks, id]}));
   const save=async()=>{try{const record:WellnessRecord={id:today,date:today,tasks:state.tasks,mood:state.mood,wellnessStatus:state.mood||"Not selected",notes:state.notes,percent:completion};await entries.save([...entries.items.filter(x=>x.id!==today),record]);setMessage("Today’s wellness check-in was saved.");setTimeout(()=>setMessage(""),4000)}catch{/* The collection hook presents a clear error. */}};
   if(authLoading)return <LoadingState label="Opening your wellness tracker…"/>;
   if(!user)return <SignInRequired/>;
   return <><PageHeader eyebrow="Your daily check-in" title="How are you doing today?" text="Take a quiet moment to notice your everyday routines. This is for personal reflection only." icon={<Activity />} />
     <section className="section compact"><div className="container tracker-layout">
-      <div>{message&&<div className="success-banner" role="status" aria-live="polite"><CheckCircle2/>{message}</div>}{entries.error&&<div className="form-error" role="alert">{entries.error}</div>}<div className="progress-card"><div><span className="progress-ring" style={{"--value": `${completion * 3.6}deg`} as React.CSSProperties}><b>{completion}%</b></span><div><span className="eyebrow">Today’s progress</span><h2>{completion === 100 ? "Wonderful work!" : "One step at a time"}</h2><p>{state.tasks.length} of {wellnessItems.length} daily items completed</p></div></div><div className="progress large"><span style={{width:`${completion}%`}} /></div></div>
-        <div className="checklist-card"><h2>Daily wellness checklist</h2><p>Choose the items you completed today.</p><div className="wellness-grid">{wellnessItems.map(item => { const Icon = item.icon; const checked = state.tasks.includes(item.id); return <button key={item.id} className={cn("wellness-item", checked && "checked")} onClick={() => toggle(item.id)} aria-pressed={checked}><span className={`mini-icon ${item.color}`}><Icon /></span><b>{item.label}</b><span className="check-circle">{checked && <Check />}</span></button>;})}</div></div>
+      <div>{message&&<div className="success-banner" role="status" aria-live="polite"><CheckCircle2/>{message}</div>}{(entries.error||customTasks.error)&&<div className="form-error" role="alert">{entries.error||customTasks.error}</div>}<div className="progress-card"><div><span className="progress-ring" style={{"--value": `${completion * 3.6}deg`} as React.CSSProperties}><b>{completion}%</b></span><div><span className="eyebrow">Today’s progress</span><h2>{completion === 100 ? "Wonderful work!" : "One step at a time"}</h2><p>{completedCount} of {allWellnessItems.length} daily items completed</p></div></div><div className="progress large"><span style={{width:`${completion}%`}} /></div></div>
+        <div className="checklist-card"><div className="checklist-heading"><div><h2>Daily wellness checklist</h2><p>Choose the items you completed today.</p></div><Button onClick={()=>setTaskOpen(true)}><Plus/> Add new task</Button></div><div className="wellness-grid">{allWellnessItems.map(item => { const Icon = item.icon; const checked = state.tasks.includes(item.id); return <button key={item.id} className={cn("wellness-item", checked && "checked")} onClick={() => toggle(item.id)} aria-pressed={checked}><span className={`mini-icon ${item.color}`}><Icon /></span><b>{item.label}</b><span className="check-circle">{checked && <Check />}</span></button>;})}</div></div>
       </div>
       <aside><div className="side-card"><span className="streak-icon">🔥</span><b>5 day streak</b><p>You checked in five days in a row.</p><div className="week-dots">{["M","T","W","T","F","S","S"].map((d,i)=><span key={i} className={i<5?"done":""}>{i<5?<Check />:d}</span>)}</div></div>
         <div className="side-card"><h2>How do you feel?</h2><div className="moods">{[["Great","😊"],["Okay","🙂"],["Tired","😴"],["Low","😔"]].map(([m,e])=><button key={m} className={state.mood===m?"selected":""} onClick={()=>setState(s=>({...s,mood:m}))}><span>{e}</span>{m}</button>)}</div></div>
         <div className="side-card"><label htmlFor="wellness-notes"><b>Notes for yourself</b><span>Optional</span></label><textarea id="wellness-notes" placeholder="What would you like to remember?" value={state.notes} onChange={e=>setState(s=>({...s,notes:e.target.value}))}/><Button className="full" onClick={save} disabled={entries.saving}><Save/> {entries.saving?"Saving…":"Save today’s check-in"}</Button><p className="saved-note"><ShieldCheck /> Saved securely to your account</p></div>
       </aside>
-    </div></section></>;
+    </div></section><Modal title="Add a daily task" open={taskOpen} onClose={()=>setTaskOpen(false)}><WellnessTaskForm onCancel={()=>setTaskOpen(false)} onSave={async task=>{try{await customTasks.save([...customTasks.items,task]);setTaskOpen(false);setMessage(`${task.label} was added to your daily checklist.`);setTimeout(()=>setMessage(""),4000)}catch{/* The collection hook presents a clear error. */}}}/></Modal></>;
 }
 
 function ReminderForm({ initial, onSave, onCancel }: { initial?: Reminder; onSave: (r: Reminder) => void; onCancel: () => void }) {
@@ -210,10 +220,10 @@ function MedicationPage() {
   const requestNotifications=async()=>{if("Notification" in window)setNotification(await Notification.requestPermission())};
   return <><PageHeader eyebrow="Helpful prompts" title="Medication reminders" text="Create general reminders for the medication schedule given to you by your healthcare professional." icon={<Bell />} />
     <section className="section compact"><div className="container"><div className="disclaimer"><ShieldCheck /><div><b>Technology support—not medical advice</b><p>HealthConnect Seniors does not recommend medicines, doses, or schedules. Always follow your healthcare professional’s instructions. Call your healthcare provider or pharmacist with medication questions.</p></div></div>
-      <div className="toolbar"><div><h2>Your reminders</h2><p>{items.length} {items.length===1?"reminder":"reminders"} saved on this device</p></div><Button onClick={()=>{setEditing(undefined);setOpen(true)}}><Plus /> Add reminder</Button></div>
+      <div className="toolbar"><div><h2>Your reminders</h2><p>{items.length} {items.length===1?"reminder":"reminders"} saved on this device</p></div><Button onClick={()=>{setEditing(undefined);setOpen(true)}}><Plus /> Add new reminder</Button></div>
       {notification !== "granted" && <div className="notification-banner"><Bell /><div><b>Want browser notifications?</b><p>If you allow them, this browser can show reminders. Visual reminders always remain available here.</p></div><Button variant="secondary" onClick={requestNotifications}>Allow notifications</Button></div>}
       <div className="reminder-grid">{items.map(item=><article className="reminder-card" key={item.id}><div className="reminder-accent"/><div className="reminder-head"><span className="feature-icon blue"><Pill /></span><div><span className="chip">Active reminder</span><h3>{item.name}</h3></div><div className="card-actions"><button onClick={()=>{setEditing(item);setOpen(true)}} aria-label={`Edit ${item.name}`}><Pencil /></button><button onClick={()=>setConfirm(item.id)} aria-label={`Delete ${item.name}`}><Trash2 /></button></div></div><div className="time-display"><Clock3/><strong>{new Date(`2000-01-01T${item.time}`).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</strong></div><p className="days-text">{item.days.length===7?"Every day":item.days.join(", ")}</p>{item.notes&&<p className="note-box">{item.notes}</p>}<p className="visual-status"><CheckCircle2 /> Visual reminder ready</p></article>)}</div>
-      {items.length===0&&<div className="empty-state"><Bell/><h2>No reminders yet</h2><p>Add a general reminder whenever you are ready.</p></div>}
+      {items.length===0&&<div className="empty-state"><Bell/><h2>No reminders yet</h2><p>Add a general reminder whenever you are ready.</p><Button onClick={()=>{setEditing(undefined);setOpen(true)}}><Plus/> Add new reminder</Button></div>}
     </div></section>
     <Modal title={editing?"Edit reminder":"Add a reminder"} open={open} onClose={()=>setOpen(false)}><ReminderForm initial={editing} onSave={save} onCancel={()=>setOpen(false)}/></Modal>
     <Modal title="Delete this reminder?" open={!!confirm} onClose={()=>setConfirm(null)}><p>This removes the reminder from this device. It cannot be undone.</p><div className="form-actions"><Button variant="ghost" onClick={()=>setConfirm(null)}>Keep reminder</Button><Button variant="danger" onClick={()=>{setItems(x=>x.filter(i=>i.id!==confirm));setConfirm(null)}}><Trash2/> Delete</Button></div></Modal>
@@ -238,8 +248,9 @@ function AppointmentsPage() {
   ]); const [open,setOpen]=useState(false);
   const ordered=useMemo(()=>[...items].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)),[items]);
   return <><PageHeader eyebrow="Plan with confidence" title="Your appointments" text="Keep visit details together in one simple, private timeline on this device." icon={<CalendarDays />} />
-    <section className="section compact"><div className="container narrow"><div className="toolbar"><div><h2>Upcoming visits</h2><p>Details are stored only in this browser.</p></div><Button onClick={()=>setOpen(true)}><Plus/> Add appointment</Button></div>
+    <section className="section compact"><div className="container narrow"><div className="toolbar"><div><h2>Upcoming visits</h2><p>Details are stored only in this browser.</p></div><Button onClick={()=>setOpen(true)}><Plus/> Add new appointment</Button></div>
       <div className="timeline">{ordered.map((a,i)=>{const d=new Date(`${a.date}T12:00:00`);return <article className="appointment-card" key={a.id}><div className="timeline-dot"/><div className="date-block"><b>{d.toLocaleDateString("en-US",{month:"short"})}</b><strong>{d.getDate()}</strong><span>{d.toLocaleDateString("en-US",{weekday:"short"})}</span></div><div className="appointment-info"><span className="chip">{i===0?"Next appointment":"Upcoming"}</span><h3>{a.doctor}</h3><p><Clock3/> {new Date(`2000-01-01T${a.time}`).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</p><p><MapPin/> {a.location}</p><div className="reason">{a.reason}</div><span className="reminder-on"><Bell/> Reminder indicator on</span></div><button className="delete-plain" aria-label={`Delete appointment with ${a.doctor}`} onClick={()=>setItems(x=>x.filter(v=>v.id!==a.id))}><Trash2/></button></article>})}</div>
+      {ordered.length===0&&<div className="empty-state"><CalendarDays/><h2>No appointments yet</h2><p>Add an appointment whenever you are ready.</p><Button onClick={()=>setOpen(true)}><Plus/> Add new appointment</Button></div>}
     </div></section><Modal title="Add an appointment" open={open} onClose={()=>setOpen(false)}><AppointmentForm onCancel={()=>setOpen(false)} onSave={a=>{setItems(x=>[...x,a]);setOpen(false)}}/></Modal></>;
 }
 

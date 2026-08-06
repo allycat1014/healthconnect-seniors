@@ -38,6 +38,7 @@ Move actively implemented work here with an owner and start date.
 
 ## Completed
 
+- [x] 2026-08-06 — Added accessible creation actions for custom wellness tasks, reminders, and appointments.
 - [x] 2026-07-27 — Accessible Firebase email/password sign-up with Firestore senior profiles.
 - [x] 2026-07-27 — Per-user trusted contacts and wellness entry storage paths.
 - [x] 2026-07-27 — GitHub Pages build workflow and portable project-context documentation.

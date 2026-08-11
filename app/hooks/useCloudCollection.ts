@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { collection, deleteDoc, doc, getDocs, setDoc } from "firebase/firestore";
 import { firestore } from "../lib/firebase";
 import { useAuth } from "../providers/AuthProvider";
@@ -9,6 +9,7 @@ export function useCloudCollection<T extends { id: string }>(name:string, seed:T
   const {user}=useAuth();
   const profileUid=ownerUid||user?.uid||"guest";
   const key=scope==="shared"?`hc-shared-${name}`:`hc-${profileUid}-${name}`;
+  const seedRef=useRef(seed);
   const [items,setItems]=useState<T[]>(seed);
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
@@ -24,7 +25,7 @@ export function useCloudCollection<T extends { id: string }>(name:string, seed:T
         if(firestore&&user&&!user.demo){
           const ref=scope==="shared"?collection(firestore,name):collection(firestore,"users",profileUid,name);
           const snap=await getDocs(ref);
-          if(active)setItems(snap.empty?seed:snap.docs.map(d=>({id:d.id,...d.data()} as T)));
+          if(active)setItems(snap.empty?(scope==="shared"?seedRef.current:[]):snap.docs.map(d=>({id:d.id,...d.data()} as T)));
         }
       }catch{if(active)setError("We could not load your saved information. Please try again.");}
       finally{if(active)setLoading(false);}

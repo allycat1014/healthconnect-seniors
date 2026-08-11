@@ -4,20 +4,25 @@ import { createContext, ReactNode, useContext, useEffect, useState } from "react
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
   signInWithEmailAndPassword,
   signOut,
   updateProfile,
 } from "firebase/auth";
 import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { firebaseAuth, firebaseConfigured, firestore } from "../lib/firebase";
-import type { PlatformUser, UserRole } from "../types/platform";
+import type { AccessibilityPreferences, PlatformUser, UserRole } from "../types/platform";
+
+type SignupResult = {
+  verificationEmailSent: boolean;
+};
 
 type AuthContextValue = {
   user: PlatformUser | null;
   loading: boolean;
   firebaseReady: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (name: string, email: string, password: string) => Promise<void>;
+  signup: (name: string, email: string, password: string, accessibility: AccessibilityPreferences) => Promise<SignupResult>;
   logout: () => Promise<void>;
 };
 
@@ -44,16 +49,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return onAuthStateChanged(firebaseAuth,async authUser=>{
       if(!authUser){if(!demoUser)setUser(null);setLoading(false);return;}
       let role:UserRole="senior"; let name=authUser.displayName||"HealthConnect Member";
+      let accessibility:AccessibilityPreferences|undefined;
+      let profileSetupStarted=false;
       try{
         if(firestore){
           const profile=await getDoc(doc(firestore,"users",authUser.uid));
-          if(profile.exists()){role=profile.data().role as UserRole;name=profile.data().name||name;}
+          if(profile.exists()){
+            const data=profile.data();
+            role=data.role as UserRole;
+            name=data.name||name;
+            accessibility=data.accessibility as AccessibilityPreferences|undefined;
+            profileSetupStarted=!!data.profileSetupStarted;
+          }
         }
         setAuthError("");
       }catch{
         setAuthError("You are signed in, but we could not load your profile. Your saved tools may be temporarily unavailable.");
       }
-      setUser({uid:authUser.uid,email:authUser.email||"",name,role});setLoading(false);
+      setUser({uid:authUser.uid,email:authUser.email||"",name,role,emailVerified:authUser.emailVerified,accessibility,profileSetupStarted});setLoading(false);
     });
   },[]);
 
@@ -66,17 +79,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if(!firebaseAuth) throw new Error("Firebase is not configured yet. Please use a demo account.");
     await signInWithEmailAndPassword(firebaseAuth,email,password);
   };
-  const signup=async(name:string,email:string,password:string)=>{
+  const signup=async(name:string,email:string,password:string,accessibility:AccessibilityPreferences)=>{
     if(!firebaseAuth||!firestore) throw new Error("Firebase is not configured yet. Please use a demo account.");
     const credential=await createUserWithEmailAndPassword(firebaseAuth,email,password);
     await updateProfile(credential.user,{displayName:name});
+    let verificationEmailSent=false;
+    try{
+      await sendEmailVerification(credential.user);
+      verificationEmailSent=true;
+    }catch{
+      verificationEmailSent=false;
+    }
     await setDoc(doc(firestore,"users",credential.user.uid),{
       name,
       email:credential.user.email,
       role:"senior",
+      accessibility,
+      profileSetupStarted:true,
       createdAt:serverTimestamp(),
+      updatedAt:serverTimestamp(),
     });
-    setUser({uid:credential.user.uid,email:credential.user.email||email,name,role:"senior"});
+    setUser({uid:credential.user.uid,email:credential.user.email||email,name,role:"senior",emailVerified:credential.user.emailVerified,accessibility,profileSetupStarted:true});
+    return {verificationEmailSent};
   };
   const logout=async()=>{window.localStorage.removeItem("hc-demo-user");if(firebaseAuth)await signOut(firebaseAuth);setUser(null)};
   return <AuthContext.Provider value={{user,loading,login,signup,logout,firebaseReady:firebaseConfigured}}>

@@ -27,11 +27,12 @@ HealthConnect Seniors helps adults aged 60+ confidently use digital health techn
 
 ## Firebase data model
 
-- User profile: `users/{uid}`
+- User profile: `users/{uid}` with `name`, `email`, `role`, `accessibility`, `profileSetupStarted`, `createdAt`, and `updatedAt`.
 - Trusted contacts: `users/{uid}/contacts`
 - Wellness check-ins: `users/{uid}/wellness_entries`
 - Other existing user collections include reminders, appointments, and saved resources.
 - User profiles default to role `senior`; volunteer/admin access must be intentional and protected by rules.
+- Senior signup sends Firebase email verification when available, but the dashboard remains usable while verification is pending.
 
 ## Demo accounts
 

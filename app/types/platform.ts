@@ -5,7 +5,15 @@ export interface PlatformUser {
   name: string;
   email: string;
   role: UserRole;
+  emailVerified?: boolean;
+  accessibility?: AccessibilityPreferences;
+  profileSetupStarted?: boolean;
   demo?: boolean;
+}
+
+export interface AccessibilityPreferences {
+  largeText: boolean;
+  simpleNavigation: boolean;
 }
 
 export interface Workshop {

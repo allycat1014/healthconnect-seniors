@@ -4,11 +4,6 @@ This is the living product roadmap. Update it during planning conversations so t
 
 ## Now
 
-- [ ] Complete Firebase production setup
-  - Add the six `NEXT_PUBLIC_FIREBASE_*` GitHub Actions secrets.
-  - Enable Email/Password Authentication.
-  - Create Firestore and deploy `firestore.rules`.
-  - Add the GitHub Pages domain to Firebase authorized domains.
 - [ ] Enable GitHub Pages with GitHub Actions and verify the public URL.
 
 ## Next
@@ -38,6 +33,8 @@ Move actively implemented work here with an owner and start date.
 
 ## Completed
 
+- [x] 2026-08-11 — Production-ready senior account creation with accessibility preferences, email verification send, privacy confirmation, enriched Firestore profiles, and first-run setup checklist.
+- [x] 2026-08-11 — Firebase production setup verified locally with Node 22, Firebase config values, Firestore, and deployed app-specific security rules.
 - [x] 2026-08-06 — Added accessible creation actions for custom wellness tasks, reminders, and appointments.
 - [x] 2026-07-27 — Accessible Firebase email/password sign-up with Firestore senior profiles.
 - [x] 2026-07-27 — Per-user trusted contacts and wellness entry storage paths.

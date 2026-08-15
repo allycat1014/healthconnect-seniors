@@ -55,6 +55,8 @@ The Pages URL will be:
 
 - `AGENTS.md` contains the durable project context and working conventions for future coding agents.
 - `docs/NEXT_FEATURES.md` is the living roadmap. Update it whenever features are proposed, prioritized, started, or completed.
+- `docs/BETA_READINESS.md` contains the controlled beta launch gates, smoke test, and remaining blockers.
+- `docs/COLLABORATION_WORKFLOW.md` explains how collaborators should plan, commit, review, and deploy together.
 
 ## Important privacy boundary
 

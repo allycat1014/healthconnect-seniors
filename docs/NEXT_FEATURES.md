@@ -2,9 +2,21 @@
 
 This is the living product roadmap. Update it during planning conversations so the next development session can resume from any machine.
 
+For beta launch gates and collaboration flow, also read:
+
+- `docs/BETA_READINESS.md`
+- `docs/COLLABORATION_WORKFLOW.md`
+
 ## Now
 
+- [ ] Restore GitHub collaboration flow
+  - Add `rhiren` as a collaborator with Write access.
+  - Push local account-creation commit `6c74bc0`.
+  - Confirm both collaborators can pull and push.
 - [ ] Enable GitHub Pages with GitHub Actions and verify the public URL.
+- [ ] Add beta consent/privacy notice before real users enter the dashboard.
+- [ ] Document account/data deletion request process.
+- [ ] Document manual volunteer/admin setup process.
 
 ## Next
 
@@ -33,6 +45,7 @@ Move actively implemented work here with an owner and start date.
 
 ## Completed
 
+- [x] 2026-08-15 — Added controlled beta readiness checklist and collaboration workflow docs.
 - [x] 2026-08-11 — Production-ready senior account creation with accessibility preferences, email verification send, privacy confirmation, enriched Firestore profiles, and first-run setup checklist.
 - [x] 2026-08-11 — Firebase production setup verified locally with Node 22, Firebase config values, Firestore, and deployed app-specific security rules.
 - [x] 2026-08-06 — Added accessible creation actions for custom wellness tasks, reminders, and appointments.

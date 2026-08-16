@@ -29,6 +29,11 @@ const routes = [
   ["About", "/about"], ["Contact", "/contact"],
 ] as const;
 
+const configuredEnvironment = process.env.NEXT_PUBLIC_APP_ENV?.trim();
+const appEnvironment = configuredEnvironment || (process.env.NODE_ENV === "production" ? "production" : "development");
+const appEnvironmentLabel = process.env.NEXT_PUBLIC_APP_ENV_LABEL?.trim() || (appEnvironment === "development" ? "Local Test" : appEnvironment);
+const showEnvironmentBanner = appEnvironment !== "production";
+
 const impactData = [
   { month: "Mar", seniors: 42 }, { month: "Apr", seniors: 54 }, { month: "May", seniors: 66 },
   { month: "Jun", seniors: 72 }, { month: "Jul", seniors: 81 }, { month: "Aug", seniors: 87 },
@@ -111,6 +116,11 @@ function AccessibilityBar(){
   const [simple,setSimple]=useLocalStorage("hc-simple-nav",false);
   useEffect(()=>{document.documentElement.classList.toggle("large-text",large);document.documentElement.classList.toggle("simple-nav",simple)},[large,simple]);
   return <div className="accessibility-bar"><div className="container"><span><ShieldCheck/> Technology education only — no medical advice</span><div><button onClick={()=>setLarge(!large)} aria-pressed={large}>{large?<Minus/>:<Plus/>} Text size</button><button onClick={()=>setSimple(!simple)} aria-pressed={simple}><Menu/> {simple?"Full navigation":"Simple navigation"}</button></div></div></div>;
+}
+
+function EnvironmentBanner(){
+  if(!showEnvironmentBanner)return null;
+  return <div className="environment-banner" role="status" aria-label={`${appEnvironmentLabel} environment`}><div className="container"><ShieldCheck/><span><b>{appEnvironmentLabel}</b><small>Testing environment - use test accounts only.</small></span></div></div>;
 }
 
 function Footer() {
@@ -512,5 +522,5 @@ export function HealthConnectApp() {
   const pathname=usePathname(); const [dark,setDark]=useLocalStorage("hc-dark-mode",false);
   useEffect(()=>{document.documentElement.classList.toggle("dark",dark)},[dark]);
   const page = pathname === "/login" ? <LoginPage/> : pathname === "/dashboard" ? <SeniorDashboard/> : pathname === "/help-contacts" ? <HelpContactsPage/> : pathname === "/admin" ? <AdminDashboard/> : pathname === "/workshops" ? <WorkshopsPage/> : pathname === "/wellness-tracker" ? <WellnessPage/> : pathname === "/medication-reminders" ? <MedicationPage/> : pathname === "/appointments" ? <AppointmentsPage/> : pathname === "/learn" ? <LearnPage/> : pathname === "/volunteer" ? <VolunteerPage/> : pathname === "/about" ? <AboutPage/> : pathname === "/contact" ? <ContactPage/> : <HomePage/>;
-  return <><AccessibilityBar/><Navbar dark={dark} setDark={setDark}/><main id="main">{page}</main><Footer/></>;
+  return <><AccessibilityBar/><EnvironmentBanner/><Navbar dark={dark} setDark={setDark}/><main id="main">{page}</main><Footer/></>;
 }

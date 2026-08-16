@@ -16,6 +16,7 @@ Primary plan:
 
 - `docs/BETA_READINESS.md`
 - `docs/NEXT_FEATURES.md`
+- `docs/ENVIRONMENT_STRATEGY.md`
 
 `main` should always be buildable and safe to deploy.
 
@@ -103,8 +104,8 @@ When finished, move it to **Completed** with a short result.
 
 ## Current Priority Order
 
-1. Fix GitHub collaborator write access.
-2. Push the local account-creation commit.
+1. Decide whether day-to-day work stays on `main` or moves to feature branches.
+2. Verify local/test and production Firebase environments are separated.
 3. Verify public GitHub Pages deployment.
 4. Add beta consent/privacy notice.
 5. Add password recovery.
@@ -122,6 +123,8 @@ Before merging or deploying a feature, confirm:
 - [ ] It works with keyboard navigation.
 - [ ] It works with large text and simple navigation.
 - [ ] It keeps demo mode working.
+- [ ] It does not require switching Firebase projects from hidden UI.
+- [ ] Any non-production environment is visibly labeled.
 - [ ] It passes TypeScript and build checks.
 - [ ] It updates roadmap/docs when beta readiness changes.
 
@@ -137,5 +140,4 @@ Sites can be used for quick previews:
 
 `https://healthconnect-seniors.realhrk1.chatgpt.site`
 
-Avoid treating Sites as the source of truth. If Sites has a newer version, push the matching code to GitHub as soon as access is fixed.
-
+Avoid treating Sites as the source of truth. If Sites has a newer version, push the matching code to GitHub as soon as possible.

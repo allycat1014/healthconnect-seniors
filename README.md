@@ -19,6 +19,8 @@ Open the local URL printed by the development server.
 Create `.env.local` with these public Firebase web-app values:
 
 ```text
+NEXT_PUBLIC_APP_ENV=development
+NEXT_PUBLIC_APP_ENV_LABEL=Local Test
 NEXT_PUBLIC_FIREBASE_API_KEY=
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=
@@ -28,6 +30,8 @@ NEXT_PUBLIC_FIREBASE_APP_ID=
 ```
 
 Enable Email/Password Authentication, create Firestore, and deploy `firestore.rules`. Never commit `.env.local`.
+
+Use a development or test Firebase project locally. Non-production environments show a visible banner, controlled by `NEXT_PUBLIC_APP_ENV` and `NEXT_PUBLIC_APP_ENV_LABEL`.
 
 ## Validation
 
@@ -57,6 +61,7 @@ The Pages URL will be:
 - `docs/NEXT_FEATURES.md` is the living roadmap. Update it whenever features are proposed, prioritized, started, or completed.
 - `docs/BETA_READINESS.md` contains the controlled beta launch gates, smoke test, and remaining blockers.
 - `docs/COLLABORATION_WORKFLOW.md` explains how collaborators should plan, commit, review, and deploy together.
+- `docs/ENVIRONMENT_STRATEGY.md` explains how local, test, and production Firebase environments should stay separated.
 
 ## Important privacy boundary
 

@@ -6,7 +6,7 @@ This is the shared launch plan for moving HealthConnect Seniors from prototype t
 
 Status: Not ready for real senior beta users yet.
 
-Estimated distance to controlled beta: about 70 percent complete.
+Estimated distance to controlled beta: about 72 percent complete.
 
 The core product exists, Firebase is connected, Firestore rules are deployed, and the app has been published through Sites. The remaining work is mostly operational hardening, privacy, support, and quality gates.
 
@@ -20,9 +20,9 @@ This beta is for technology education only. It must not collect diagnoses, medic
 
 ### 1. Source Control and Collaboration
 
-- [ ] Add `rhiren` as a collaborator with Write access on `allycat1014/healthconnect-seniors`.
-- [ ] Push local commit `6c74bc0 Improve senior account creation` to GitHub.
-- [ ] Confirm both collaborators can run `git pull` and see the latest code.
+- [x] Add `rhiren` as a collaborator with Write access on `allycat1014/healthconnect-seniors`.
+- [x] Push the account-creation and beta-planning commits to GitHub.
+- [x] Confirm both collaborators can run `git pull` and see the latest code.
 - [ ] Decide whether day-to-day work goes directly to `main` or through feature branches.
 - [ ] Keep `main` deployable at all times.
 
@@ -30,6 +30,11 @@ Exit gate: Both collaborators can pull, commit, and push without permission erro
 
 ### 2. Hosted Firebase Configuration
 
+- [ ] Create or confirm a separate development/test Firebase project.
+- [ ] Keep local `.env.local` pointed at the development/test Firebase project.
+- [ ] Set `NEXT_PUBLIC_APP_ENV` and `NEXT_PUBLIC_APP_ENV_LABEL` for each environment.
+- [ ] Confirm non-production environments show the visible test banner.
+- [ ] Confirm production does not show the test banner.
 - [ ] Confirm GitHub Actions has all six `NEXT_PUBLIC_FIREBASE_*` secrets.
 - [ ] Confirm Firebase Authentication has Email/Password enabled.
 - [ ] Confirm Firestore exists in the `healthconnect-seniors` Firebase project.
@@ -126,7 +131,9 @@ Run this before inviting each new beta group.
 
 Do not invite real beta users until all of these are true:
 
-- [ ] GitHub collaboration is working.
+- [x] GitHub collaboration is working.
+- [ ] Local/test and production Firebase environments are separated.
+- [ ] Non-production environments show the visible test banner.
 - [ ] The public beta URL reflects the latest GitHub `main`.
 - [ ] Real Firebase signup works on the public beta URL.
 - [ ] Firestore rules are app-specific and deployed.
@@ -146,5 +153,4 @@ Start with 3-5 trusted senior users and 1-2 helpers. Have a team member present 
 - Volunteer/admin role setup is manual.
 - Reminder notifications are browser/device-dependent and not guaranteed.
 - Some tests still reflect starter project assumptions and need cleanup.
-- GitHub Pages may lag behind Sites until GitHub write access is fixed.
-
+- Environment separation still needs to be verified with real local/test and production Firebase projects.

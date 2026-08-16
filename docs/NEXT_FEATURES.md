@@ -6,13 +6,14 @@ For beta launch gates and collaboration flow, also read:
 
 - `docs/BETA_READINESS.md`
 - `docs/COLLABORATION_WORKFLOW.md`
+- `docs/ENVIRONMENT_STRATEGY.md`
 
 ## Now
 
-- [ ] Restore GitHub collaboration flow
-  - Add `rhiren` as a collaborator with Write access.
-  - Push local account-creation commit `6c74bc0`.
-  - Confirm both collaborators can pull and push.
+- [ ] Verify Firebase environment separation
+  - Create or confirm a local/test Firebase project.
+  - Keep production Firebase separate from local and hosted testing.
+  - Confirm the non-production banner appears outside production.
 - [ ] Enable GitHub Pages with GitHub Actions and verify the public URL.
 - [ ] Add beta consent/privacy notice before real users enter the dashboard.
 - [ ] Document account/data deletion request process.
@@ -45,6 +46,8 @@ Move actively implemented work here with an owner and start date.
 
 ## Completed
 
+- [x] 2026-08-16 — Added explicit local/test/production environment strategy and visible non-production banner.
+- [x] 2026-08-16 — Restored GitHub collaboration flow and pushed account-creation work to `main`.
 - [x] 2026-08-15 — Added controlled beta readiness checklist and collaboration workflow docs.
 - [x] 2026-08-11 — Production-ready senior account creation with accessibility preferences, email verification send, privacy confirmation, enriched Firestore profiles, and first-run setup checklist.
 - [x] 2026-08-11 — Firebase production setup verified locally with Node 22, Firebase config values, Firestore, and deployed app-specific security rules.
